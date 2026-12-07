@@ -2,9 +2,7 @@
 
 Logo files of XEPAY CHAIN (XEPC).
 
-| Files |
-|---|---|
-| Blue | `xepay.svg`, `xepay-<size>.png`, `xepay-<size>.xpm` |
+`xepay.svg`, `xepay-<size>.png`, `xepay-<size>.xpm`
 
 * SVG is the source file and scales to any size.
 * PNG sizes: 16, 32, 64, 128, 256, 512 and 1024 pixels, transparent background.
