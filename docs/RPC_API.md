@@ -61,7 +61,7 @@ Limits of the RPC server (they protect the node, no method or response changes):
 ## Network and control
 
 - `getnetworkinfo`, `getpeerinfo`, `getconnectioncount`.
-- `addnode "<node>" add|remove|onetry` (CLI alias `getaddnode`): same meaning as in Bitcoin Core.
+- `addnode "<node>" add|remove|onetry` (CLI alias `getaddnode`): adds a node to the manual list, removes it, or tries one connection.
   `add` puts the node on the list and the node keeps a connection open to it (it reconnects
   after a disconnect, every 15 seconds); `remove` takes it off the list (an open connection stays
   open); `onetry` makes one connection attempt without adding it. `<node>` is `host`, `host:port`,

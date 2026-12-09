@@ -22,8 +22,8 @@ When two nodes connect, they exchange `version` and `verack` messages to establi
 
 ## Adding nodes by hand
 
-`addnode`, `getaddednodeinfo` and `disconnectnode` work like the Bitcoin Core RPCs of the same
-name (see `docs/RPC_API.md`). Added nodes are connection type `manual` in `getpeerinfo`: they are
+`addnode`, `getaddednodeinfo` and `disconnectnode` manage the list of manually added
+nodes (see `docs/RPC_API.md`). Added nodes are connection type `manual` in `getpeerinfo`: they are
 relayed to like any outbound peer and do not use one of the automatic outbound slots. A node that
 listens on `0.0.0.0:<port>` refuses only to dial itself (a loopback or unspecified address on its
 own port); it connects to remote peers on the same port.

@@ -21,6 +21,7 @@ The `Makefile` and the aliases in `.cargo/config.toml` run the same commands as 
 | Type check | `make check` | `cargo check-all` |
 | Tests | `make test` | `cargo test-all` and `cargo test-doc` |
 | Release build | `make build` | `cargo build-release` |
+| Repository checks (versions, config, Docker, packaging, documents) | `make repo-check` | `python3 -m unittest discover -s tests/repo -t .` |
 | Everything CI runs | `make ci` | |
 
 If you use `cargo nextest`, the configuration in `.config/nextest.toml` runs the `xepay` package tests one at a time, because many of them share global state.

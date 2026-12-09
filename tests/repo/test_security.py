@@ -1,0 +1,136 @@
+# Copyright (c) 2026 Aldianokto
+# Distributed under the Apache License, see the accompanying
+# file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
+"""Static regression checks for security fixes, project rules and policy documents."""
+
+import re
+import unittest
+
+from tests.repo.common import exists, read, rel, tomllib, walk
+
+# Names of other coins must not appear in the project documents and packaging text.
+FORBIDDEN_WORDS = re.compile(
+    r"\b(bitcoin|ethereum|litecoin|monero|dogecoin|ripple|solana|cardano|btc|ltc|xmr|doge)\b", re.I)
+POLICY_SCOPE_PREFIXES = ("docs/", "contrib/", "docker/", "packaging/", "fuzz/", "benches/", "tests/")
+POLICY_SCOPE_FILES = {"README.md", "SECURITY.md", "AGENTS.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
+                      "Dockerfile", "docker-compose.yml", "NOTICE"}
+
+
+class WalletRegressionTests(unittest.TestCase):
+    def test_passphrase_field_is_never_serialized(self):
+        source = read("src/wallet.rs")
+        match = re.search(r"((?:\s*#\[[^\]]*\]\s*|\s*///[^\n]*\n)*)\s*pub cached_password: Option<String>", source)
+        self.assertIsNotNone(match, "cached_password field not found")
+        self.assertIn("#[serde(skip)]", match.group(0),
+                      "cached_password must be #[serde(skip)]: it used to be written to wallet.dat")
+
+    def test_wallet_uses_the_strict_key_derivation(self):
+        source = read("src/wallet.rs")
+        self.assertNotIn("encryption::derive_key(", source)
+        self.assertIn("encryption::try_derive_key(", source)
+
+    def test_key_derivation_parameters(self):
+        source = read("crypto/src/encryption.rs")
+        self.assertIn("600_000", source)
+        self.assertIn("pub const MIN_SALT_LEN: usize = 16;", source)
+
+    def test_regression_tests_exist(self):
+        tests = read("src/tests/security_hardening_test.rs")
+        for name in ("wallet_file_never_contains_the_passphrase",
+                     "wallet_file_of_an_older_version_is_cleaned_on_save",
+                     "key_derivation_rejects_a_broken_salt"):
+            self.assertIn("fn %s" % name, tests)
+
+    def test_wallet_rpc_commands_are_wired(self):
+        rpc = read("src/rpc.rs")
+        for command in ("walletpassphrase", "walletlock", "encryptwallet"):
+            self.assertIn('"%s" =>' % command, rpc)
+        self.assertIn("MAX_UNLOCK_SECS", rpc)
+        cli = read("src/xepay.rs")
+        self.assertIn('"walletlock"', cli)
+
+
+class ManifestTests(unittest.TestCase):
+    @unittest.skipIf(tomllib is None, "Python 3.11 or newer is needed (tomllib)")
+    def test_nix_is_unix_only(self):
+        data = tomllib.loads(read("Cargo.toml"))
+        self.assertNotIn("nix", data.get("dependencies", {}))
+        self.assertIn("nix", data["target"]["cfg(unix)"]["dependencies"])
+
+    @unittest.skipIf(tomllib is None, "Python 3.11 or newer is needed (tomllib)")
+    def test_toolchain_file(self):
+        data = tomllib.loads(read("rust-toolchain.toml"))
+        self.assertEqual(data["toolchain"]["channel"], "stable")
+
+    @unittest.skipIf(tomllib is None, "Python 3.11 or newer is needed (tomllib)")
+    def test_deny_policy_is_not_loosened(self):
+        data = tomllib.loads(read("deny.toml"))
+        self.assertEqual(data["advisories"]["yanked"], "deny")
+        self.assertEqual(data["bans"]["wildcards"], "deny")
+        self.assertEqual(data["sources"].get("unknown-registry"), "deny")
+        self.assertEqual(data["sources"].get("unknown-git"), "deny")
+
+
+class DatadirDocsTests(unittest.TestCase):
+    def test_documents_describe_each_platform(self):
+        for path in ("docs/GETTING_STARTED.md", "docs/BACKUP_AND_RECOVERY.md"):
+            text = read(path)
+            self.assertIn("~/.xepay", text, path)
+            self.assertIn("Library/Application Support/Xepay", text, path)
+            self.assertIn("%APPDATA%", text, path)
+
+    def test_code_and_documents_agree_on_the_unix_names(self):
+        spec = read("src/consensus/spec.rs")
+        for name in (".xepay", ".xepay-testnet", ".xepay-regtest"):
+            self.assertIn('"%s"' % name, spec)
+            self.assertIn("~/%s" % name, read("docs/GETTING_STARTED.md"))
+
+
+class PolicyDocumentTests(unittest.TestCase):
+    def test_root_security_policy(self):
+        text = read("SECURITY.md")
+        for needle in ("Supported versions", "Reporting a vulnerability", "Do not open a public issue",
+                       "docs/SECURITY.md", "walletlock"):
+            self.assertIn(needle, text)
+        self.assertRegex(text, r"[\w.+-]+@[\w-]+\.[\w.]+", "the policy needs a contact address")
+
+    def test_technical_security_document_points_to_the_policy(self):
+        self.assertIn("SECURITY.md", read("docs/SECURITY.md"))
+
+    def test_agents_file_keeps_the_project_rules(self):
+        text = read("AGENTS.md")
+        for needle in ("Genesis and consensus are frozen", "Never weaken validation",
+                       "No commits or pushes", "checked arithmetic", "`#[serde(skip)]`",
+                       "Do not run `cargo"):
+            self.assertIn(needle, text)
+
+    def test_contributing_names_the_make_targets_that_exist(self):
+        makefile = read("Makefile")
+        text = read("CONTRIBUTING.md")
+        for target in re.findall(r"`make ([a-z-]+)`", text):
+            self.assertRegex(makefile, r"(?m)^%s:" % re.escape(target), "make %s does not exist" % target)
+
+    def test_no_other_coin_names_in_project_documents(self):
+        offenders = []
+        for path in walk(suffixes={".md", ".yml", ".yaml", ".json", ".rb", ".spec", ".sh", ".service",
+                                   ".example", ".toml", ".py", ".rs"},
+                         names={"Dockerfile", "Dockerfile.alpine", "control.in"}):
+            name = rel(path)
+            if name == "tests/repo/test_security.py":
+                continue  # this file holds the list of forbidden words
+            if not (name in POLICY_SCOPE_FILES or name.startswith(POLICY_SCOPE_PREFIXES)):
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if FORBIDDEN_WORDS.search(line):
+                    offenders.append("%s:%d" % (name, number))
+        self.assertEqual(offenders, [], "other coin names in the documents")
+
+    def test_release_note_says_there_is_no_consensus_change(self):
+        from tests.repo.common import cargo_version
+        text = read("docs/release-history/release-v%s.md" % cargo_version())
+        self.assertIn("no consensus change", text.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

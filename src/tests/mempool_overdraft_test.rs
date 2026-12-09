@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Aldianokto
+// Distributed under the Apache License, see the accompanying
+// file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
 // Regression: a sender must not be able to queue more transactions than its
 // balance can pay for, nor an unlimited number of them. Before the fix every
 // pending transaction was checked against the full balance on its own, so a

@@ -8,6 +8,7 @@ contrib/
 fuzz/
 benches/
 packaging/
+tests/
 *.md
 !README.md
 /xepay

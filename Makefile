@@ -7,7 +7,7 @@ CARGO ?= cargo
 TARGET ?=
 
 .DEFAULT_GOAL := all
-.PHONY: all build test fmt fmt-check clippy check audit clean help
+.PHONY: all build test repo-check fmt fmt-check clippy check audit clean help
 
 ifneq ($(TARGET),)
 CARGO_TARGET := --target $(TARGET)
@@ -53,7 +53,12 @@ check: check-cargo
 audit: check-cargo
 	$(CARGO) audit
 
-ci: fmt-check clippy test
+# Checks of the files in the repository root (versions, configuration, Docker, packaging, documents).
+# Python 3.11 or newer is needed; the node is neither built nor run.
+repo-check:
+	python3 -m unittest discover -s tests/repo -t . -v
+
+ci: fmt-check clippy test repo-check
 
 clean:
 	$(CARGO) clean
@@ -69,5 +74,6 @@ help:
 	@echo "  clippy     - run clippy with warnings treated as errors"
 	@echo "  check      - run cargo check on all targets"
 	@echo "  audit      - run cargo audit"
-	@echo "  ci         - run fmt-check, clippy, and test"
+	@echo "  repo-check - check versions, configuration, Docker, packaging and documents (Python 3.11+)"
+	@echo "  ci         - run fmt-check, clippy, test, and repo-check"
 	@echo "  clean      - remove the target directory and the copied binaries"

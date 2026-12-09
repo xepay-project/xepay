@@ -2524,8 +2524,8 @@ impl RpcHandler {
             Err(_) => return RpcResponse::err("wallet not found"),
         };
 
-        // Optional second parameter: seconds until the wallet locks again, like
-        // Bitcoin's `walletpassphrase`. Without it the wallet stays unlocked
+        // Optional second parameter: seconds until the wallet locks again.
+        // Without it the wallet stays unlocked
         // until `walletlock` or a restart.
         let timeout_secs = match req.params.get(1) {
             None | Some(Value::Null) => None,

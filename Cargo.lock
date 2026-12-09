@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "xepay"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bincode",
  "ed25519-dalek",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "xepay-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "xepay-crypto",
@@ -1161,7 +1161,7 @@ dependencies = [
 
 [[package]]
 name = "xepay-crypto"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "aes-gcm",
  "base64",

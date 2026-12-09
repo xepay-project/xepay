@@ -21,6 +21,7 @@ A maintenance release. It fixes a serious wallet bug, makes the node buildable o
 - `contrib/systemd/xepayd.service` and `contrib/xepay.conf.example`.
 - `docker/`: Alpine image, container health check, testnet and regtest compose files.
 - `packaging/`: `.deb` and `.rpm` repackaging of the release archives (the service is installed but not enabled, and the data directory is never removed), Homebrew formula, Scoop and winget manifests, and `update-checksums.sh` to fill in the SHA-256 values from the release. These were written without being run.
+- `tests/repo/`: 76 Python checks of the repository files (version number in every place, ports in the documents, Docker and compose files, systemd unit, packaging manifests, the configuration example against the keys the node reads, security regressions such as the passphrase field, and the rule about other coin names). Run them with `make repo-check`; they build nothing.
 - `fuzz/`: `cargo-fuzz` targets for P2P messages and frames, transaction and block JSON, and address decoding. `benches/`: Criterion benchmarks. Both are stand-alone crates with their own `Cargo.lock`, so the node's `Cargo.lock` does not change.
 - `SECURITY.md` (reporting policy), `AGENTS.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates, `CODEOWNERS` (fill in the real owner), Dependabot configuration.
 - Tooling configuration: `rust-toolchain.toml`, `deny.toml`, `tombi.toml`, `.cargo/` (aliases, audit and profiling configuration), `.config/nextest.toml`, `.editorconfig`, `.gitattributes`, `.typos.toml`.

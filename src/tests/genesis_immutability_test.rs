@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Aldianokto
+// Distributed under the Apache License, see the accompanying
+// file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
 // The genesis block is immutable: only genesis parameters influence its hash,
 // rule parameters never do, and checkpoints can never crash a node.
 

@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Aldianokto
+// Distributed under the Apache License, see the accompanying
+// file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
 // Regression: several pending transactions of ONE sender must all be
 // selected into the next block (they used to be rejected, so blocks were
 // mined empty and the transactions stayed in the mempool forever).

@@ -8,7 +8,7 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 
 - Account-based (not UTXO), Ed25519 signatures with automatic key rotation, SHA3-256 hashing.
 - Proof of work: Xephash (SHA3-256 based). Block time 15 seconds, difficulty retarget every 2,400 blocks.
-- Current version is `0.1.1` (`Cargo.toml` of the three crates, `Cargo.lock`, `VERSION` in `src/consensus/spec.rs`, `USER_AGENT` in `src/p2p/message.rs`). Change it only when the maintainer asks, and then change all of those places and add a file in `docs/release-history/`.
+- Current version is `0.2.0` (`Cargo.toml` of the three crates, `Cargo.lock`, `VERSION` in `src/consensus/spec.rs`, `USER_AGENT` in `src/p2p/message.rs`). Change it only when the maintainer asks, and then change all of those places and add a file in `docs/release-history/`.
 
 ## Layout
 
@@ -22,6 +22,7 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 | `core/` | `xepay-core`: stand-alone primitives with almost no dependencies |
 | `docs/` | Specification, consensus rules, security notes, wallet and RPC documentation |
 | `contrib/`, `assets/` | Helper scripts, config example, systemd unit, branding files |
+| `tests/repo/` | Python (standard library only) checks of the files in the root: versions, ports, Docker, systemd, packaging, documents, security regressions |
 | `fuzz/` | `cargo-fuzz` targets (P2P messages and frames, transaction and block JSON, addresses). Own `[workspace]` and `Cargo.lock` |
 | `benches/` | Criterion benchmarks (hashing, signatures, Xephash, encoding). Own `[workspace]` and `Cargo.lock` |
 | `packaging/` | `.deb`, `.rpm`, Homebrew, Scoop and winget packaging of the release archives |
@@ -39,6 +40,7 @@ cargo check-all
 cargo test-all         # unit and integration tests
 cargo test-doc
 cargo build-release
+make repo-check        # Python checks of the root files (tests/repo/); safe to run, builds nothing
 make ci                # everything CI runs
 ```
 

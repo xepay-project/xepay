@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Aldianokto
+// Distributed under the Apache License, see the accompanying
+// file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
 // Fee market: default fee stays 0.01 XEPC, rises when the mempool has a
 // backlog of more than one block.
 
