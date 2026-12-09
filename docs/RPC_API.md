@@ -1,8 +1,8 @@
 # XEPAY CHAIN RPC API Reference
 
 JSON-RPC over HTTP. Authentication uses the cookie file of the network
-(`~/.xepay/.cookie`, `~/.xepay-testnet/.cookie`, `~/.xepay-regtest/.cookie`),
-which the node creates at start, or `rpcuser` / `rpcpassword` (HTTP Basic) from
+(`.cookie` in the data directory of the network, for example `~/.xepay/.cookie` on Linux, see
+`docs/GETTING_STARTED.md`), which the node creates at start, or `rpcuser` / `rpcpassword` (HTTP Basic) from
 `xepay.conf` or the command line (`-rpcuser=`, `-rpcpassword=`). The cookie keeps
 working when a password is set. The RPC port accepts local connections only. Every method below is available through
 the `xepay` command line client (`xepay help`).
@@ -49,7 +49,7 @@ Limits of the RPC server (they protect the node, no method or response changes):
 - `sendtoaddress <amount> <to> [from] [fee] [nonce]`: the wallet picks the source address and the fee (0.01 XEPC by default, higher when the mempool is congested).
 - Amounts are in XEPC by default (`1.5`). A unit may follow, in any letter case: `1.5 xepc`, or the smallest unit with whole numbers only, `150000000 aldian` or `150000000 ald` (quote it: `"150000000 ald"`).
 - `sendmessage <msg> [from] [fee]`, `getmessages [address] [start] [end]`: on-chain messages.
-- `importprivkey`, `dumpprivkey`, `dumpwallet`, `backupwallet`, `encryptwallet`, `walletpassphrase`.
+- `importprivkey`, `dumpprivkey`, `dumpwallet`, `backupwallet`, `encryptwallet <password>`, `walletpassphrase <password> [timeout_seconds]`, `walletlock`.
 
 ## Mining
 
