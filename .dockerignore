@@ -5,6 +5,9 @@ target/
 assets/
 docs/
 contrib/
+fuzz/
+benches/
+packaging/
 *.md
 !README.md
 /xepay

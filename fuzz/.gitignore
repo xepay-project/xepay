@@ -1,0 +1,8 @@
+target/
+artifacts/
+coverage/
+# Keep the hand-made seeds in corpus/, ignore what the fuzzer grows next to them.
+corpus/*/*
+!corpus/*/ping
+!corpus/*/getaddr
+!corpus/*/seed

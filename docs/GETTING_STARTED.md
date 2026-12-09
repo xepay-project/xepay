@@ -7,6 +7,7 @@ This guide will help you build, configure, and run an XEPAY CHAIN node from sour
 - Rust (1.75 or later). The file `rust-toolchain.toml` makes rustup install the stable toolchain with `rustfmt` and `clippy` automatically
 - Git
 - Cargo
+- For fuzzing (`fuzz/`): nightly Rust and `cargo install cargo-fuzz`. For benchmarks (`benches/`): stable Rust only. Both folders are separate crates, so run them from inside the folder.
 - A linker for your system: `gcc` or `clang` on Linux, the Xcode command line tools on macOS, the Visual Studio Build Tools (MSVC) on Windows. The project uses only Rust crates, so no OpenSSL or other system library is needed.
 
 ## 2. Build from Source

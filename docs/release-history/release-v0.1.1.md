@@ -19,6 +19,9 @@ A maintenance release. It fixes a serious wallet bug, makes the node buildable o
 ### 📦 Deployment and project files
 - `Dockerfile`, `.dockerignore`, `docker-compose.yml` (only the P2P port is published; the RPC stays inside the container).
 - `contrib/systemd/xepayd.service` and `contrib/xepay.conf.example`.
+- `docker/`: Alpine image, container health check, testnet and regtest compose files.
+- `packaging/`: `.deb` and `.rpm` repackaging of the release archives (the service is installed but not enabled, and the data directory is never removed), Homebrew formula, Scoop and winget manifests, and `update-checksums.sh` to fill in the SHA-256 values from the release. These were written without being run.
+- `fuzz/`: `cargo-fuzz` targets for P2P messages and frames, transaction and block JSON, and address decoding. `benches/`: Criterion benchmarks. Both are stand-alone crates with their own `Cargo.lock`, so the node's `Cargo.lock` does not change.
 - `SECURITY.md` (reporting policy), `AGENTS.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates, `CODEOWNERS` (fill in the real owner), Dependabot configuration.
 - Tooling configuration: `rust-toolchain.toml`, `deny.toml`, `tombi.toml`, `.cargo/` (aliases, audit and profiling configuration), `.config/nextest.toml`, `.editorconfig`, `.gitattributes`, `.typos.toml`.
 - Documentation: new `docs/BACKUP_AND_RECOVERY.md`; the other documents were updated to match the current code, the whitepapers use the name "XEPAY CHAIN"; logo set under `contrib/` and `assets/`.

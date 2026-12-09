@@ -365,7 +365,10 @@ mod platform_dir_tests {
     fn macos_uses_application_support() {
         let home = Path::new("/Users/alice");
         let p = default_datadir_for(Platform::MacOs, Some(home), None, ".xepay", &none);
-        assert_eq!(p, PathBuf::from("/Users/alice/Library/Application Support/Xepay"));
+        assert_eq!(
+            p,
+            PathBuf::from("/Users/alice/Library/Application Support/Xepay")
+        );
     }
 
     #[test]
@@ -375,14 +378,20 @@ mod platform_dir_tests {
         assert_eq!(p, appdata.join("Xepay"));
         let home = Path::new("C:\\Users\\alice");
         let q = default_datadir_for(Platform::Windows, Some(home), None, ".xepay-testnet", &none);
-        assert_eq!(q, home.join("AppData").join("Roaming").join("Xepay-testnet"));
+        assert_eq!(
+            q,
+            home.join("AppData").join("Roaming").join("Xepay-testnet")
+        );
     }
 
     #[test]
     fn existing_legacy_folder_is_kept_until_the_native_one_exists() {
         let home = Path::new("/Users/alice");
         let legacy = home.join(".xepay");
-        let native = home.join("Library").join("Application Support").join("Xepay");
+        let native = home
+            .join("Library")
+            .join("Application Support")
+            .join("Xepay");
 
         let only_legacy = |p: &Path| p == legacy.as_path();
         let p = default_datadir_for(Platform::MacOs, Some(home), None, ".xepay", &only_legacy);

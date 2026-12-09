@@ -21,7 +21,11 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 | `crypto/` | `xepay-crypto`: hashing, Xephash, wallet encryption |
 | `core/` | `xepay-core`: stand-alone primitives with almost no dependencies |
 | `docs/` | Specification, consensus rules, security notes, wallet and RPC documentation |
-| `contrib/`, `assets/` | Helper scripts and branding files |
+| `contrib/`, `assets/` | Helper scripts, config example, systemd unit, branding files |
+| `fuzz/` | `cargo-fuzz` targets (P2P messages and frames, transaction and block JSON, addresses). Own `[workspace]` and `Cargo.lock` |
+| `benches/` | Criterion benchmarks (hashing, signatures, Xephash, encoding). Own `[workspace]` and `Cargo.lock` |
+| `packaging/` | `.deb`, `.rpm`, Homebrew, Scoop and winget packaging of the release archives |
+| `docker/` | Alpine Dockerfile, health check, testnet and regtest compose files |
 | `.cargo/`, `.config/` | Cargo aliases, audit and profiling config, nextest config |
 
 ## Commands
