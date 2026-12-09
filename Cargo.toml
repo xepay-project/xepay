@@ -70,7 +70,7 @@ xepay-crypto = { path = "crypto" }
 
 # Storage.
 rlp = "0.5"
-rusty-leveldb = "1.0"
+rusty-leveldb = "4.0"
 
 # Signatures: Ed25519 with auto key-rotation (every transaction commits to the
 # hash of the NEXT public key, so a key is only exposed while it is being used).
