@@ -249,7 +249,10 @@ fn wallet_file_never_contains_the_passphrase() {
     w.save_to(&path).expect("save");
 
     let text = std::fs::read_to_string(&path).expect("read wallet file");
-    assert!(!text.contains(pass), "the passphrase is stored in wallet.dat");
+    assert!(
+        !text.contains(pass),
+        "the passphrase is stored in wallet.dat"
+    );
     assert!(
         !text.contains("cached_password"),
         "the passphrase field is stored in wallet.dat"
