@@ -16,7 +16,7 @@ use xepay::block::Block;
 use xepay::transaction::Transaction;
 
 pub const PROTOCOL_VERSION: u32 = 1;
-pub const USER_AGENT: &str = "/xepay:0.1.0/";
+pub const USER_AGENT: &str = "/xepay:0.1.1/";
 
 pub const MAX_PAYLOAD_LEN: usize = 32 * 1024 * 1024;
 

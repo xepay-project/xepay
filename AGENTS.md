@@ -8,7 +8,7 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 
 - Account-based (not UTXO), Ed25519 signatures with automatic key rotation, SHA3-256 hashing.
 - Proof of work: Xephash (SHA3-256 based). Block time 15 seconds, difficulty retarget every 2,400 blocks.
-- Version is `0.1.0` on purpose. Do not change it unless the maintainer asks.
+- Current version is `0.1.1` (`Cargo.toml` of the three crates, `Cargo.lock`, `VERSION` in `src/consensus/spec.rs`, `USER_AGENT` in `src/p2p/message.rs`). Change it only when the maintainer asks, and then change all of those places and add a file in `docs/release-history/`.
 
 ## Layout
 
