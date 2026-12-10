@@ -23,6 +23,10 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 | `docs/` | Specification, consensus rules, security notes, wallet and RPC documentation |
 | `contrib/`, `assets/` | Helper scripts, config example, systemd unit, branding files |
 | `tests/repo/` | Python (standard library only) checks of the files in the root: versions, ports, Docker, systemd, packaging, documents, security regressions |
+| `test-vectors/` | Known-answer files (hashes, keys, addresses, networks, signed transactions) written by `generate.py` (pure Python, own Ed25519). `src/tests/vectors_test.rs` and `tests/repo/test_vectors.py` read them; `make vectors-check` tells if they are up to date |
+| `scripts/` | `bump-version.py` (change the version in every place), `release.sh` (reproducible release archives and `.sha256` files) |
+| `clients/python/` | `xepay_rpc.py`, an RPC client for scripts (standard library only), with examples |
+| `man/`, `contrib/completions/` | Manual pages and bash, zsh and fish completions. A new `xepay` command or option must be added here too; `tests/repo/test_man.py` compares them with the source |
 | `fuzz/` | `cargo-fuzz` targets (P2P messages and frames, transaction and block JSON, addresses). Own `[workspace]` and `Cargo.lock` |
 | `benches/` | Criterion benchmarks (hashing, signatures, Xephash, encoding). Own `[workspace]` and `Cargo.lock` |
 | `packaging/` | `.deb`, `.rpm`, Homebrew, Scoop and winget packaging of the release archives |

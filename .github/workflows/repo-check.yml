@@ -30,5 +30,13 @@ jobs:
       - name: Install PyYAML (optional YAML checks)
         run: python -m pip install pyyaml
 
+      # With these installed, the tests also run "zsh -n", "fish --no-execute", mandoc and groff on the
+      # manual pages and the completions. Without them those tests are skipped.
+      - name: Install shells and manual page tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish mandoc groff-base
+
       - name: Run the checks
         run: python -m unittest discover -s tests/repo -t . -v
+
+      - name: Test vectors are up to date
+        run: python test-vectors/generate.py --check

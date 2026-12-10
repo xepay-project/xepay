@@ -404,6 +404,31 @@ fn to_aldian(amount: u64) -> String {
     amount.to_string()
 }
 
+/// Read an optional whole-number parameter (fee, height). The command line client sends every
+/// argument as text (`"5000"`), a program usually sends a number (`5000`); both are accepted.
+/// An absent parameter or a JSON `null` is `Ok(None)`. Anything else that is not a whole number
+/// from 0 to 2^64 - 1 is an error, so a typo is never silently replaced by the default value.
+pub fn optional_u64_param(value: Option<&Value>, name: &str) -> Result<Option<u64>, String> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Number(n)) => n
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| format!("{} must be a whole number, 0 or more", name)),
+        Some(Value::String(s)) => {
+            let digits = s.trim();
+            if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+                return Err(format!("{} must be a whole number, 0 or more", name));
+            }
+            digits
+                .parse::<u64>()
+                .map(Some)
+                .map_err(|_| format!("{} is too large", name))
+        }
+        Some(_) => Err(format!("{} must be a whole number, 0 or more", name)),
+    }
+}
+
 /// Parse an RPC amount. A bare number is in XEPC (`1.5`). A unit may follow
 /// (any letter case, a space is optional): `1.5 xepc`, or the smallest unit
 /// `150000000 aldian` / `150000000 ald`, which takes whole numbers only.
@@ -2029,7 +2054,11 @@ impl RpcHandler {
         // 2 inputs (from/to) + amount + fee + nonce + signature + public key + overhead.
         let estimated_tx_size: u64 = blockchain::TYPICAL_TX_SIZE_BYTES;
 
-        let fee: u64 = if let Some(custom) = req.params.get(3).and_then(|v| v.as_u64()) {
+        let custom_fee = match optional_u64_param(req.params.get(3), "fee") {
+            Ok(v) => v,
+            Err(e) => return RpcResponse::err(&e),
+        };
+        let fee: u64 = if let Some(custom) = custom_fee {
             if custom == 0 {
                 return RpcResponse::err("fee must be greater than zero");
             }
@@ -2243,19 +2272,23 @@ impl RpcHandler {
             }
         }
 
-        let from_address: String = if req.params.len() >= 2 {
-            match req.params[1].as_str() {
-                Some(a) => a.to_string(),
-                None => return RpcResponse::err("invalid from address"),
-            }
-        } else {
-            match wallet.default_address() {
+        // No from address, or JSON null (so that a fee can be given without one): the default one.
+        let from_address: String = match req.params.get(1) {
+            None | Some(Value::Null) => match wallet.default_address() {
                 Some(e) => e.address.clone(),
                 None => return RpcResponse::err("wallet has no addresses"),
-            }
+            },
+            Some(v) => match v.as_str() {
+                Some(a) => a.to_string(),
+                None => return RpcResponse::err("invalid from address"),
+            },
         };
 
-        let fee: u64 = if let Some(custom) = req.params.get(2).and_then(|v| v.as_u64()) {
+        let custom_fee = match optional_u64_param(req.params.get(2), "fee") {
+            Ok(v) => v,
+            Err(e) => return RpcResponse::err(&e),
+        };
+        let fee: u64 = if let Some(custom) = custom_fee {
             if custom == 0 {
                 return RpcResponse::err("fee must be greater than zero");
             }
@@ -2342,8 +2375,14 @@ impl RpcHandler {
             .first()
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
-        let start_height = req.params.get(1).and_then(|v| v.as_u64()).unwrap_or(0);
-        let end_height = req.params.get(2).and_then(|v| v.as_u64());
+        let start_height = match optional_u64_param(req.params.get(1), "start height") {
+            Ok(v) => v.unwrap_or(0),
+            Err(e) => return RpcResponse::err(&e),
+        };
+        let end_height = match optional_u64_param(req.params.get(2), "end height") {
+            Ok(v) => v,
+            Err(e) => return RpcResponse::err(&e),
+        };
 
         let chain = self.state.chain.blocking_read();
         let mut messages: Vec<Value> = Vec::new();

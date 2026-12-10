@@ -7,7 +7,7 @@ CARGO ?= cargo
 TARGET ?=
 
 .DEFAULT_GOAL := all
-.PHONY: all build test repo-check fmt fmt-check clippy check audit clean help
+.PHONY: all build test repo-check fmt fmt-check clippy check audit clean help vectors vectors-check bump release man-check
 
 ifneq ($(TARGET),)
 CARGO_TARGET := --target $(TARGET)
@@ -58,7 +58,30 @@ audit: check-cargo
 repo-check:
 	python3 -m unittest discover -s tests/repo -t . -v
 
-ci: fmt-check clippy test repo-check
+# Test vectors (test-vectors/*.json) are written by a pure Python program; nothing is compiled.
+vectors:
+	python3 test-vectors/generate.py
+
+vectors-check:
+	python3 test-vectors/generate.py --check
+
+# Change the version everywhere:  make bump VERSION=0.3.0   (see scripts/bump-version.py --help)
+bump:
+	@test -n "$(VERSION)" || { echo "usage: make bump VERSION=X.Y.Z"; exit 2; }
+	python3 scripts/bump-version.py $(VERSION)
+
+# Make the release archive of one platform from built binaries:
+#   make release PLATFORM=linux-x64      (see scripts/release.sh)
+release:
+	@test -n "$(PLATFORM)" || { echo "usage: make release PLATFORM=linux-x64|linux-arm64|macos-x64|macos-arm64|windows-x64"; exit 2; }
+	scripts/release.sh $(PLATFORM) --bin-dir $(BIN_DIR) --out dist
+
+# Read a manual page without installing it:  make man-check PAGE=man/xepay.1
+man-check:
+	@test -n "$(PAGE)" || { echo "usage: make man-check PAGE=man/xepay.1"; exit 2; }
+	man -l $(PAGE)
+
+ci: fmt-check clippy test repo-check vectors-check
 
 clean:
 	$(CARGO) clean
@@ -75,5 +98,10 @@ help:
 	@echo "  check      - run cargo check on all targets"
 	@echo "  audit      - run cargo audit"
 	@echo "  repo-check - check versions, configuration, Docker, packaging and documents (Python 3.11+)"
-	@echo "  ci         - run fmt-check, clippy, test, and repo-check"
+	@echo "  vectors    - write the test vectors again (test-vectors/generate.py)"
+	@echo "  vectors-check - check that the test vectors are up to date"
+	@echo "  bump       - change the version everywhere: make bump VERSION=X.Y.Z"
+	@echo "  release    - make a release archive: make release PLATFORM=linux-x64"
+	@echo "  man-check  - show a manual page: make man-check PAGE=man/xepay.1"
+	@echo "  ci         - run fmt-check, clippy, test, repo-check and vectors-check"
 	@echo "  clean      - remove the target directory and the copied binaries"

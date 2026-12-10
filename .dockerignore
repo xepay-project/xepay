@@ -5,6 +5,10 @@ target/
 assets/
 docs/
 contrib/
+test-vectors/
+clients/
+scripts/
+man/
 fuzz/
 benches/
 packaging/

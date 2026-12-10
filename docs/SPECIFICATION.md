@@ -170,13 +170,13 @@ shown above, macOS uses `~/Library/Application Support/Xepay` (`Xepay-testnet`, 
 `%APPDATA%\Xepay` (`Xepay-testnet`, `Xepay-regtest`). An existing legacy `~/.xepay` folder is kept in use until the new one
 exists. `-datadir=<dir>` and `XEPC_DATADIR` override all of this. The location is a node setting, not a consensus rule.
 
-Genesis (message `ID Today 01/Des/2026 Aldianokto, Chaos in the Treasury, Order in the Code`, secret `Freedom Beyond Banks`; Ed25519 signatures, see `docs/HARD_FORK_ED25519.md`; for the separation of genesis and rule parameters and the other pinned values, see `docs/GENESIS_AND_RULES.md`):
+Genesis (message `ID Today 01/Dec/2026 Aldianokto, Chaos in the Treasury, Order in the Code`, secret `Freedom Beyond Banks`; Ed25519 signatures, see `docs/HARD_FORK_ED25519.md`; for the separation of genesis and rule parameters and the other pinned values, see `docs/GENESIS_AND_RULES.md`):
 
 | Network | Timestamp (UTC) | Nonce | Hash |
 |---|---|---|---|
-| Mainnet | 2026-12-01 10:00:00 | 1048145 | `000006e34dc33f864ed6dbfd86cdddda9dceef7e38455f1441b050418a969dfd` |
-| Testnet | 2026-12-01 11:00:00 | 1058633 | `0000057891d534dd93cd1d2f533dcd6d91d4d05b88f390ea61f96b53c5447960` |
-| Regtest | 2026-12-01 12:00:00 | 2 | `044c66a10eaf6b71a2d5dc68b263be9c10e537f6733fd8fbfe3aeec771a9d946` |
+| Mainnet | 2026-12-01 10:00:00 | 258602 | `00000edc753d3dbe1764cc0143ad36fcb4f3046cd24604083a6e23dded8ecf21` |
+| Testnet | 2026-12-01 11:00:00 | 2657851 | `0000026168bb01dfa54b79bb7c6c6757418d78c62d3cf6be590947220a64771a` |
+| Regtest | 2026-12-01 12:00:00 | 2 | `606d7e49bcfa22e98e500ead599ab2f7bee547268def307e07a573f1db0f778a` |
 
 The genesis block is immutable and depends on genesis parameters only (see
 `GENESIS_AND_RULES.md`). The node mines it at start and refuses to run if it does not

@@ -18,6 +18,20 @@ Limits of the RPC server (they protect the node, no method or response changes):
   that is not a plain number and `Transfer-Encoding` are answered with HTTP 400.
   The login is checked before any method runs.
 
+## Protocol
+
+A request is `POST /` with a JSON body `{"method": "getblockcount", "params": []}`. The answer is
+`{"ok": true, "result": ..., "error": ""}`; on failure `ok` is `false` and `error` has the text.
+The HTTP status is 200 (also for an RPC error), 400 (bad request), 401 (bad login) or 503 (too many
+connections). The `Authorization` header holds the content of the cookie file as it is
+(`__cookie__:<64 hex>`, not `Basic ...`) or `Basic base64(user:password)`. The connection is closed after the answer.
+
+Numbers in `params` may be JSON numbers or strings of digits (`20000` and `"20000"` are the same). The
+`xepay` command line client sends every argument as a string. This holds for the fee of `sendtoaddress` and
+`sendmessage` and for the heights of `getmessages`. A value that is neither is an error; it is not
+ignored. An optional `from` address of `sendmessage` may be `null` or left out: the default wallet address is used.
+Client for scripts: `clients/python/xepay_rpc.py` (documentation in the file, examples in `clients/python/examples/`).
+
 ## Blockchain
 
 - `getinfo`: general node information.

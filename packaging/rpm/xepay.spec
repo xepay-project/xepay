@@ -9,6 +9,10 @@
 #   xepayd.service       (contrib/systemd/xepayd.service)
 #   xepay.conf.example   (contrib/xepay.conf.example)
 #   LICENSE
+#   man/*.1 and man/xepay.conf.5   (the manual pages)
+#   xepay.bash xepayd.bash  (contrib/completions/bash/xepay and xepayd, copied under these names)
+#   _xepay _xepayd          (contrib/completions/zsh/)
+#   xepay.fish xepayd.fish  (contrib/completions/fish/)
 #   rpmbuild -bb packaging/rpm/xepay.spec
 #
 # The service is installed but not enabled, and /var/lib/xepay (wallet.dat) is never removed.
@@ -32,6 +36,17 @@ Source0:        xepay-linux-arm64.tar.gz
 Source1:        xepayd.service
 Source2:        xepay.conf.example
 Source3:        LICENSE
+Source4:        xepay.1
+Source5:        xepayd.1
+Source6:        xepay-miner.1
+Source7:        xepay-genesis.1
+Source8:        xepay.conf.5
+Source9:        xepay.bash
+Source10:       xepayd.bash
+Source11:       _xepay
+Source12:       _xepayd
+Source13:       xepay.fish
+Source14:       xepayd.fish
 ExclusiveArch:  x86_64 aarch64
 BuildRequires:  systemd-rpm-macros
 Requires(pre):  shadow-utils
@@ -57,6 +72,16 @@ install -d %{buildroot}%{_unitdir}
 sed 's#/usr/local/bin/#%{_bindir}/#' %{SOURCE1} > %{buildroot}%{_unitdir}/xepayd.service
 install -d %{buildroot}%{_docdir}/%{name}
 install -m 0644 %{SOURCE2} %{buildroot}%{_docdir}/%{name}/xepay.conf.example
+install -d %{buildroot}%{_mandir}/man1 %{buildroot}%{_mandir}/man5
+install -m 0644 %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{buildroot}%{_mandir}/man1/
+install -m 0644 %{SOURCE8} %{buildroot}%{_mandir}/man5/
+install -d %{buildroot}%{_datadir}/bash-completion/completions
+install -m 0644 %{SOURCE9} %{buildroot}%{_datadir}/bash-completion/completions/xepay
+install -m 0644 %{SOURCE10} %{buildroot}%{_datadir}/bash-completion/completions/xepayd
+install -d %{buildroot}%{_datadir}/zsh/site-functions
+install -m 0644 %{SOURCE11} %{SOURCE12} %{buildroot}%{_datadir}/zsh/site-functions/
+install -d %{buildroot}%{_datadir}/fish/vendor_completions.d
+install -m 0644 %{SOURCE13} %{SOURCE14} %{buildroot}%{_datadir}/fish/vendor_completions.d/
 install -d %{buildroot}%{_localstatedir}/lib/xepay
 
 %pre
@@ -81,6 +106,17 @@ exit 0
 %{_bindir}/xepay-genesis
 %{_unitdir}/xepayd.service
 %doc %{_docdir}/%{name}/xepay.conf.example
+%{_mandir}/man1/xepay.1*
+%{_mandir}/man1/xepayd.1*
+%{_mandir}/man1/xepay-miner.1*
+%{_mandir}/man1/xepay-genesis.1*
+%{_mandir}/man5/xepay.conf.5*
+%{_datadir}/bash-completion/completions/xepay
+%{_datadir}/bash-completion/completions/xepayd
+%{_datadir}/zsh/site-functions/_xepay
+%{_datadir}/zsh/site-functions/_xepayd
+%{_datadir}/fish/vendor_completions.d/xepay.fish
+%{_datadir}/fish/vendor_completions.d/xepayd.fish
 %dir %attr(0700,xepay,xepay) %{_localstatedir}/lib/xepay
 
 %changelog

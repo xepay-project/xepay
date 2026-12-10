@@ -39,7 +39,10 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 PKG="$WORK/xepay_${VERSION}_${ARCH}"
 
-mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/lib/systemd/system" "$PKG/usr/share/doc/xepay"
+mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/lib/systemd/system" "$PKG/usr/share/doc/xepay" \
+    "$PKG/usr/share/man/man1" "$PKG/usr/share/man/man5" \
+    "$PKG/usr/share/bash-completion/completions" "$PKG/usr/share/zsh/vendor-completions" \
+    "$PKG/usr/share/fish/vendor_completions.d"
 
 # Binaries from the release archive.
 tar -xzf "$ARCHIVE" -C "$WORK"
@@ -53,6 +56,19 @@ chmod 0644 "$PKG/lib/systemd/system/xepayd.service"
 
 install -m 0644 "$ROOT/contrib/xepay.conf.example" "$PKG/usr/share/doc/xepay/xepay.conf.example"
 install -m 0644 "$ROOT/LICENSE" "$PKG/usr/share/doc/xepay/copyright"
+
+# Manual pages (compressed, as Debian policy asks) and shell completions.
+for page in xepay.1 xepayd.1 xepay-miner.1 xepay-genesis.1; do
+    gzip -9n -c "$ROOT/man/$page" > "$PKG/usr/share/man/man1/$page.gz"
+    chmod 0644 "$PKG/usr/share/man/man1/$page.gz"
+done
+gzip -9n -c "$ROOT/man/xepay.conf.5" > "$PKG/usr/share/man/man5/xepay.conf.5.gz"
+chmod 0644 "$PKG/usr/share/man/man5/xepay.conf.5.gz"
+for name in xepay xepayd; do
+    install -m 0644 "$ROOT/contrib/completions/bash/$name" "$PKG/usr/share/bash-completion/completions/$name"
+    install -m 0644 "$ROOT/contrib/completions/zsh/_$name" "$PKG/usr/share/zsh/vendor-completions/_$name"
+    install -m 0644 "$ROOT/contrib/completions/fish/$name.fish" "$PKG/usr/share/fish/vendor_completions.d/$name.fish"
+done
 
 sed -e "s/@VERSION@/$VERSION/" -e "s/@ARCH@/$ARCH/" "$HERE/control.in" > "$PKG/DEBIAN/control"
 install -m 0755 "$HERE/postinst" "$PKG/DEBIAN/postinst"
