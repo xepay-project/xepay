@@ -55,6 +55,16 @@ const MAX_BLOCK_STALLING_TIMEOUT: Duration = Duration::from_secs(120);
 /// FIX (sync stall): size of one socket read. It used to be 4096 bytes per
 /// pass of the main loop (about 80 KB/s), so a headers message of a few MB
 /// took minutes to arrive and blocked every block behind it.
+/// How long one pass of the main loop waits for data on ONE connection. The connections are
+/// polled one after the other, so an idle connection costs this whole time: with 115 idle
+/// inbound sockets (anybody can open them) a wait of 100 ms made one pass last about 11 s and
+/// delayed every honest peer, block and transaction by that much. 2 ms keeps a pass short
+/// (about 0.25 s for 123 connections) and the data of a busy peer is still read at once.
+/// A peer that accepts no byte of its queued data for this long is disconnected.
+const WRITE_STALL_TIMEOUT: Duration = Duration::from_secs(60);
+
+const IDLE_READ_POLL: Duration = Duration::from_millis(2);
+
 const READ_CHUNK: usize = 64 * 1024;
 
 /// FIX (sync stall): upper bound of bytes read from one peer in one pass, so
@@ -167,6 +177,9 @@ struct Connection {
     inv_count: u32,
     headers_count: u32,
     last_reset: Instant,
+    /// Last time the queued data shrank (or the queue was empty). A peer that never reads
+    /// is dropped when this is older than `WRITE_STALL_TIMEOUT`.
+    last_write_progress: Instant,
 }
 
 pub struct Network {
@@ -964,6 +977,7 @@ impl Network {
                         inv_count: 0,
                         headers_count: 0,
                         last_reset: Instant::now(),
+                        last_write_progress: Instant::now(),
                     },
                 );
 
@@ -1019,6 +1033,7 @@ impl Network {
                 inv_count: 0,
                 headers_count: 0,
                 last_reset: Instant::now(),
+                last_write_progress: Instant::now(),
             },
         );
         println!("[p2p] inbound connection from {} (AS{})", addr, asn);
@@ -1091,7 +1106,7 @@ impl Network {
             // FIX (sync stall): 64 KB buffer on the heap instead of 4 KB.
             let mut buf = vec![0u8; READ_CHUNK];
             let read_fut = conn.stream.read(&mut buf);
-            let read_result = tokio::time::timeout(Duration::from_millis(100), read_fut).await;
+            let read_result = tokio::time::timeout(IDLE_READ_POLL, read_fut).await;
 
             match read_result {
                 Ok(Ok(0)) => (Err("peer closed the connection".to_string()), false),
@@ -1162,12 +1177,43 @@ impl Network {
             None => return,
         };
         if conn.write_buf.is_empty() {
+            conn.last_write_progress = Instant::now();
             return;
         }
-        let data = std::mem::take(&mut conn.write_buf);
-        if let Err(e) = conn.stream.write_all(&data).await {
+        // SECURITY: all connections are served by this one task. The old code used
+        // a blocking write that waits until the peer has taken ALL the data. A peer
+        // that completes the handshake, asks for a lot of blocks and never reads would
+        // freeze the whole node (every other peer, the miner and the timeouts) for good.
+        // Now only what the socket accepts right now is written (`try_write`), the rest
+        // stays in `write_buf` (bounded by MAX_WRITE_BUFFER) for the next pass, and a peer
+        // that takes nothing for WRITE_STALL_TIMEOUT is disconnected.
+        let mut failure: Option<std::io::Error> = None;
+        while !conn.write_buf.is_empty() {
+            match conn.stream.try_write(&conn.write_buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    conn.write_buf.drain(..n);
+                    conn.last_write_progress = Instant::now();
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    failure = Some(e);
+                    break;
+                }
+            }
+        }
+        if conn.write_buf.is_empty() {
+            conn.last_write_progress = Instant::now();
+        }
+        let stalled = !conn.write_buf.is_empty()
+            && conn.last_write_progress.elapsed() > WRITE_STALL_TIMEOUT;
+        if let Some(e) = failure {
             eprintln!("[p2p] write failed to {}: {}", conn.addr, e);
             self.disconnect(id, "write error").await;
+        } else if stalled {
+            eprintln!("[p2p] peer {} does not read its data, disconnecting", conn.addr);
+            self.disconnect(id, "peer does not read").await;
         }
     }
 

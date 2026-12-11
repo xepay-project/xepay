@@ -21,7 +21,11 @@ If you discover a security vulnerability in XEPAY CHAIN, please do not open a pu
 | Double spend | proof of work, per-account nonces, mature-balance checks |
 | Coins from nothing (overflow) | `checked_*` arithmetic everywhere, per-block money-conservation check, supply cap |
 | State corruption or crash | in-memory block batch, state root check, single synced write, crash recovery on start, `-reindex` |
-| Eclipse / Sybil | anchors, ban manager, ASN map, peer limits |
+| Eclipse / Sybil | anchors, ban manager and discouragement, ASN map (the built-in table is small), peer limits |
+| A peer that connects and never reads (freezing the node) | non-blocking writes, a 16 MiB queue limit per peer and a 60 second no-progress disconnect |
+| Many idle connections slowing every peer | an idle connection is polled for 2 ms per pass |
+| Crash in the middle of a reorganization | a journal written before the chain is changed (`chainstate/reorg.journal`); the next start finishes or undoes the reorganization |
+| Wiping the wallet through the backup command | `backupwallet` creates a new file (`create_new`, mode 0600) and refuses an existing destination |
 | Spam | fee market, relay fee floor, mempool caps, per-peer message rate limits |
 | Mempool overdraft (queueing more transfers than the balance can pay) | the mempool counts the amount + fee of a sender's pending transactions together with each new one; the wallet picks a source address by its spendable balance |
 | Mempool flooding by one account | at most 25 unconfirmed transactions per sender (`MAX_PENDING_TXS_PER_SENDER`); entries a new block made unusable are removed (`prune_mempool_after_block`), also when the node starts |

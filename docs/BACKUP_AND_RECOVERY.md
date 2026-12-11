@@ -10,6 +10,7 @@ This page explains what to back up, how to restore it, and what to do when somet
 | Your passphrase | **Yes**, in a safe place (not next to the wallet) | Without it an encrypted `wallet.dat` cannot be opened. |
 | `xepay.conf` | Optional | Easy to recreate; may hold `rpcpassword`, so keep it private. |
 | `blocks/`, `chainstate/`, `undo/` | No | The network has the blocks. Delete them and let the node download them again (or run `-reindex`). |
+| `peers.json`, `mempool.json`, `anchors.dat`, `banlist.json`, `chainstate/reorg.journal` | No | Peer lists, pending transactions and a journal that the node recreates. Do not copy a `reorg.journal` to another machine. |
 | `debug.log`, `.cookie`, `xepayd.pid` | No | Temporary files. |
 
 ## Where the data directory is
@@ -22,6 +23,9 @@ This page explains what to back up, how to restore it, and what to do when somet
 | Docker | the volume mounted at `/data` | | |
 
 `xepay getinfo` prints the real path in the `datadir` field. `-datadir=<dir>` and the `XEPC_DATADIR` variable change it.
+
+> **Upgrading from a build before 0.2.0:** the genesis blocks changed, so this is a new network. Keep `wallet.dat`
+> (your keys and addresses stay valid), remove the old block data and sync again. See `docs/release-history/release-v0.2.0.md`.
 
 ## 1. Encrypt the wallet first
 
@@ -82,10 +86,10 @@ Do this on a machine you trust. The key is printed and passed as a command argum
 
 | Problem | What to do |
 |---|---|
-| The node stopped badly (power loss) | Just start it again. It checks its state at start and recovers. |
-| "state is not at the chain tip" or a state root error | Start once with `xepayd -reindex`. It rebuilds the state from the stored blocks. |
+| The node stopped badly (power loss, crash, even in the middle of a chain reorganization) | Just start it again. It checks its state at start, finishes or undoes an interrupted reorganization from its journal and recovers. |
+| "state tip/root mismatch" or another state root error | Start once with `xepayd -reindex`. It rebuilds the state from the stored blocks. |
 | The blocks are damaged | Stop the node, move `blocks/`, `chainstate/` and `undo/` away (keep `wallet.dat`), start the node and let it sync again. |
-| "genesis mismatch" | The data directory belongs to another network or an old version. Use the right network flag, or start with an empty data directory (keep `wallet.dat`). |
+| "consensus failure: the genesis block on disk ... does not match the expected genesis hash" | The data directory belongs to another network or an old version (version 0.2.0 has new genesis blocks, so the block data of an earlier build cannot be used; `-reindex` does not help). Use the right network flag, or move `blocks/`, `chainstate/`, `undo/`, `peers.json` and `mempool.json` away and keep `wallet.dat`. The `rm -rf` command printed in the message removes the WHOLE data directory including `wallet.dat`: back the wallet up first. |
 | `wallet.dat` is lost and there is no backup | The coins cannot be recovered. This is why the backup comes first. |
 | The wallet will not unlock | Check the passphrase (keyboard layout, spaces). It cannot be reset: the passphrase is the only key. |
 

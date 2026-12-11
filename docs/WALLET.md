@@ -14,11 +14,12 @@ key chain of one seed is the only derivation scheme.
 
 - Dump a key: `./xepay dumpprivkey "<address>"`; import: `./xepay importprivkey "<secret>"`.
 - Dump everything: `./xepay dumpwallet`.
-- Backup: `./xepay backupwallet "<destination>"`.
+- Backup: `./xepay backupwallet "<destination>"`. The destination must be a new file; the command refuses to overwrite an existing file (so it can never empty `wallet.dat` by naming it as the destination). The copy is private (mode 0600 on Unix). See `docs/BACKUP_AND_RECOVERY.md`.
 
 ## Sending
 
-- `./xepay sendtoaddress 5 "<to_address>"` selects the source address and the fee.
+- `./xepay sendtoaddress 5 "<to_address>"` selects the source address and the fee. To choose them yourself:
+  `./xepay sendtoaddress 5 "<to_address>" "<from_address>" <fee_in_ALD>` (the fee is only read together with the source address).
   The fee is 0.01 XEPC by default and is raised automatically while the mempool is congested
   (`./xepay estimatefee`).
 - Every transaction carries its own 32-byte public key (the key changes after each

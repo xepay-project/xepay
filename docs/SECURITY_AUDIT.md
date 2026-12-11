@@ -1,6 +1,6 @@
 # XEPAY CHAIN Security Audit Notes (fake blocks and node crashes)
 
-Manual audit (no compilation by the auditor). Run `cargo test` before every release.
+Manual audits (no compilation by the auditor). Run `cargo test` before every release. The last section lists what was reviewed and what was not.
 
 ## Fixed in the code
 
@@ -111,3 +111,30 @@ The other `unwrap()`, `expect()` and slice sites outside the tests were read one
 **If you used an older build and encrypted a wallet with it:** the passphrase of that wallet is stored in the file and in every backup of it. Create a new wallet with the fixed build, encrypt it with a NEW passphrase, move the funds, and treat the old file and its copies as exposed. Changing only the passphrase of the old wallet is not enough, because the keys themselves were in the same file.
 
 Not done (would need a new dependency, so a change of `Cargo.lock`): zeroing the passphrase and the keys in memory after use (the `zeroize` crate), and a memory-hard KDF such as Argon2id.
+
+## Review for crashes and remote exploits (manual, no compilation)
+
+Read-only review followed by fixes. Nothing was compiled or run by the reviewer; the Python checks in `tests/repo/` only read the source text. Run `cargo test` before relying on any of this.
+
+### Fixed (no consensus change)
+
+| # | File | Problem | Impact | Fix |
+|---|------|---------|--------|-----|
+| 12 | `src/rpc.rs` `backupwallet` | The backup was a plain file copy, which truncates the destination | `backupwallet` naming `wallet.dat` itself (or a path or symlink that leads to it) emptied the wallet; any other existing file was overwritten | The destination is created with `create_new` (mode 0600 on Unix), an existing file is an error, a partial file is removed on failure |
+| 13 | `src/p2p/network.rs` `flush_write` | Writes used `write_all(..).await`, which waits until the peer has taken all the data. All connections are served by one task | A peer that finished the handshake, asked for many blocks and never read them froze the whole node | Non-blocking `try_write`, the rest stays queued (limit 16 MiB), a peer that takes no data for 60 s is disconnected |
+| 14 | `src/p2p/network.rs` `process_one` | An idle connection was polled for 100 ms | About 115 idle sockets made one pass of the main loop last about 11 s, delaying every honest peer | The poll is 2 ms (`IDLE_READ_POLL`) |
+| 15 | `src/rpc.rs` parameters | The `xepay` client sends every argument as a string, but the fee of `sendtoaddress` / `sendmessage` and the heights of `getmessages` were read as JSON numbers only | A custom fee or height range was silently ignored | Numbers and strings of digits are accepted; any other value is an error |
+| 16 | `Cargo.toml`, `crypto/Cargo.toml` | `pbkdf2` 0.13 does not match `sha2` 0.10 (`digest` 0.11 against 0.10); `bincode` 3.0.0 is a `compile_error!` stub | The project did not build | `pbkdf2` 0.12 and `bincode` 1.3 (same output, same on-disk format). `Cargo.lock` must be regenerated |
+
+`tests/repo/test_security.py` (`SourceGuardTests`) fails if the old patterns return (a copy in `backupwallet`, `write_all` in the P2P layer, an idle poll above 5 ms, a mismatched `pbkdf2` / `sha2` pair, `bincode` 3).
+
+### Read and found safe
+
+Framing and message decoding limits, the HTTP layer of the RPC server (limits, timeouts, constant-time login, loopback only), `submitblock`, arithmetic in validation and state (`checked_*`), the `unwrap()` / `expect()` sites in p2p, validation, blockchain, block and transaction, the bounds of the orphan, side-chain and mempool pools, the all-or-nothing reorganization (`switch_branch` and the journal), wallet encryption, `verify_strict`, the wallet nonce and atomic wallet write, and the random number source for nonces and salts.
+
+### Not read in depth, and open points
+
+- `connect_block` / `disconnect_block`, the trie and state root code, block store crash recovery, the uncle rules in detail, `handshake.rs` and most of `wallet.rs` were not reviewed line by line in this round (earlier rounds above covered the money paths). This is a gap, not a finding.
+- `walletpassphrase` starts a sleeping thread per call (authenticated callers only). Repeated calls with a long timeout hold one thread each.
+- Some lookups scan the whole chain or the whole mempool (`chain.chain.iter().any(..)`). They are slow on a long chain but bounded; they are not a way to create coins.
+- Not done, because it needs a new dependency: zeroing keys and the passphrase in memory, a memory-hard key derivation function (Argon2id).

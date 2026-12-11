@@ -262,7 +262,7 @@ fn main() {
         }
         "sendtoaddress" => {
             if args.len() < 4 {
-                println!("usage: xepay sendtoaddress <amount> \"<to_address>\" [\"<from_address>\"] [fee_ald] [nonce]");
+                println!("usage: xepay sendtoaddress <amount> \"<to_address>\" [\"<from_address>\"] [fee_ald]");
                 println!(
                     "  The wallet auto-selects a source address with sufficient mature balance."
                 );

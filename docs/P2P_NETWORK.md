@@ -16,9 +16,14 @@ When two nodes connect, they exchange `version` and `verack` messages to establi
 
 ## Anti-Eclipse Mechanisms
 
-1. **Anchors:** Persists up to 2 block-relay-only connections across restarts.
-2. **Banman:** Manual ban list for malicious peers.
-3. **ASMap:** Maps IP addresses to Autonomous System Numbers to prevent Sybil attacks.
+1. **Anchors:** Persists up to 2 block-relay-only connections across restarts (`anchors.dat`).
+2. **Banman:** A persistent ban list (`banlist.json`, 24 hours by default) that is managed by hand, and an
+   automatic, temporary "discouragement" (kept in memory only) of peers that send invalid data. A discouraged
+   peer is disconnected and is not dialed again; it may still connect to us as an inbound peer, but it is
+   preferred for eviction. Only a banned address is refused.
+3. **ASMap:** Maps IP ranges to Autonomous System Numbers so that outbound peers are spread over different
+   networks. The table built into the binary (`src/p2p/asmap.json`) is small; it is not a full ASN database,
+   so this protection is limited until a real table is shipped.
 
 ## Adding nodes by hand
 
@@ -57,7 +62,18 @@ Reorganizations never go below the highest checkpoint that is already in the cha
 - These rules only change local behaviour. The wire protocol and the consensus rules are unchanged, so no
   fork is needed and updated nodes stay compatible with nodes that are not yet updated.
 
-## Limits
+## Connections and limits
 
-Maximum payload 32 MiB, 32 peers (8 outbound), 50,000 `inv` items and 1,000 `addr` items per message, with
-per-peer rate limits.
+- At most 115 inbound connections, 8 full-relay and 2 block-relay-only outbound connections. A connection
+  has 30 seconds to finish the handshake.
+- Maximum payload 32 MiB, 50,000 `inv` items and 1,000 `addr` items per message, with per-peer rate limits
+  (50 transactions, 100 `inv` and 20 `headers` messages per second).
+- The node serves all connections from one task, so the network code never waits on one peer:
+  - Writes are non-blocking. Data for a peer is queued (at most 16 MiB per peer) and sent as far as the
+    socket accepts it. A peer that makes no progress at all for 60 seconds while data is queued is
+    disconnected, so a peer that connects and never reads cannot freeze the node.
+  - An idle connection is polled for 2 ms per pass, so a pass over all connections stays short even
+    when many of them are silent.
+- A reorganization is written to a journal (`chainstate/reorg.journal`) before the chain is changed. After a
+  crash in the middle of a reorganization the node finishes or undoes it at the next start, so it never
+  runs on a mix of the old and the new branch.

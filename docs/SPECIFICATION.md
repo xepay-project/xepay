@@ -189,13 +189,13 @@ reproduce these hashes. `xepay getgenesishash` prints the active one.
 | Frame header | magic (4) + command (12) + payload length (4) + checksum (4) |
 | Maximum payload | 32 MiB |
 | Protocol version | 2 (a peer with a lower version is refused at the handshake) |
-| Maximum peers / outbound | 32 / 8 |
+| Connections | 115 inbound, 8 full-relay outbound and 2 block-relay-only outbound |
 | Headers per `headers` message | 2,000 |
 | Blocks in flight per peer | 16 (1,024 in total) |
 | Maximum `inv` items / `addr` items | 50,000 / 1,000 |
 | Block sync | headers first: `getheaders` / `headers` / `getdata` / `block` |
 | New block announcement | `sendheaders` peers get a `headers` message (from the state root activation height), others get `inv` |
-| Protection | anchors, ban manager, ASN map, per-peer rate limits, every header validated (hash, work, difficulty path, checkpoints) |
+| Protection | anchors, ban manager and discouragement, ASN map, per-peer rate limits, non-blocking writes with a 60 second stall limit, every header validated (hash, work, difficulty path, checkpoints) |
 
 ## 12. Binaries
 

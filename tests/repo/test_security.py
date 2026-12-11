@@ -142,6 +142,20 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIn("create_new(true)", body)
         self.assertNotIn("fs::copy", body, "fs::copy truncates the destination (it could be wallet.dat)")
 
+    def test_p2p_loop_never_waits_for_one_peer(self):
+        net = read("src/p2p/network.rs")
+        # a peer that never reads must not freeze the single task that serves all peers
+        body = net[net.index("async fn flush_write"):]
+        body = body[: body.index("async fn drain_read_buffer")]
+        self.assertNotIn("write_all", body)
+        self.assertIn("try_write", body)
+        self.assertIn("WRITE_STALL_TIMEOUT", body)
+        self.assertNotIn("write_all", net, "a blocking write on one connection stalls all of them")
+        # an idle connection costs this long in every pass of the loop (about 120 connections)
+        m = re.search(r"const IDLE_READ_POLL: Duration = Duration::from_millis\((\d+)\)", net)
+        self.assertIsNotNone(m)
+        self.assertLessEqual(int(m.group(1)), 5)
+
     def test_dependency_pairs_that_must_match(self):
         crypto = read("crypto/Cargo.toml")
         pbkdf2 = re.search(r'^pbkdf2 = \{ version = "([^"]+)"', crypto, re.M).group(1)

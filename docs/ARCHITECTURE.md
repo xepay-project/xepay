@@ -20,17 +20,31 @@ SHA3-256 hashing, Ed25519 signatures with auto key-rotation and Xephash proof of
    - `state.rs`: the account state in LevelDB with an in-memory block batch, one atomic synced commit per block, undo data for reorgs (last 1,000 blocks) and the state root. The public key registry code is present but disabled.
    - `trie.rs`: the Merkle Patricia Trie with cached subtree hashes.
    - `block_store.rs`, `block_index.rs`: block files (Bincode, 128 MiB each) and the block index.
+   - `reorg_journal.rs`: the journal of a reorganization (`chainstate/reorg.journal`), written before the chain is changed and used at the next start to finish or undo an interrupted reorganization.
    - `storage.rs`: loading the chain, crash recovery (`recover_state`), reindex, checkpoint verification.
 
 4. **P2P (`src/p2p/`)**
-   TCP, custom framing, handshake, headers-first sync, side-chain pool and reorganization (`sync.rs`), peer management, anchors, ban manager.
+   TCP, custom framing, handshake, headers-first sync, side-chain pool and reorganization (`sync.rs`), peer management, anchors, ban manager. One task serves all connections with non-blocking reads and writes (`network.rs`).
 
-5. **RPC and CLI (`src/rpc.rs`, `src/xepay.rs`)**
-   JSON-RPC over HTTP with cookie authentication, and the `xepay` command line client.
+5. **RPC and CLI (`src/rpc.rs`, `src/rpc_auth.rs`, `src/xepay.rs`)**
+   JSON over HTTP (`POST /` with `{"method", "params"}`) with cookie or Basic authentication on the loopback interface only, and the `xepay` command line client.
 
 6. **Core crate (`core/`)**: `xepay-core`, a stand-alone Ed25519 account and consensus core prepared for a Falcon-512 upgrade. The node does not depend on it yet (see `core/README.md`).
 
 7. **Binaries**: `xepayd` (node), `xepay` (client), `xepay-miner`, `xepay-genesis`, `xephash` (crate `xepay-crypto`).
+
+## Other folders of the repository
+
+| Folder | Content |
+|---|---|
+| `contrib/` | `genesis_check.py` (independent genesis re-implementation), `xepay.conf.example`, `completions/` (bash, zsh, fish), `systemd/` and the files for reproducible builds |
+| `man/` | man pages: `xepay(1)`, `xepayd(1)`, `xepay-miner(1)`, `xepay-genesis(1)`, `xepay.conf(5)` |
+| `clients/python/` | a small RPC client for scripts, with examples |
+| `test-vectors/` | language-independent vectors (SHA3-256, keys, addresses, networks, transactions) and `generate.py` |
+| `scripts/` | `bump-version.py` and `release.sh` |
+| `packaging/`, `docker/`, `Dockerfile` | `.deb` and `.rpm` packaging, container files |
+| `tests/repo/` | Python checks of the repository itself (versions, docs, security rules, man pages, genesis) |
+| `fuzz/`, `benches/` | separate crates for fuzzing and benchmarks |
 
 ## Data flow
 
