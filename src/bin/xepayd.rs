@@ -199,7 +199,20 @@ async fn async_main(selected_network: Network, is_daemon_child: bool) {
         );
         let flag = server.shutdown_flag();
         added_nodes_for_net = server.added_nodes();
-        let handle = tokio::task::spawn_blocking(move || server.listen());
+        // SECURITY FIX: fail-stop. A panic inside the RPC thread used to end only
+        // that thread, so the node kept running as a half-dead process (P2P up,
+        // RPC gone, no way to stop it except with a signal). The P2P task already
+        // stops the process on a panic; the RPC server now does the same, so a
+        // supervisor can restart the node from its saved state.
+        let handle = tokio::task::spawn_blocking(move || {
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| server.listen())) {
+                Ok(result) => result,
+                Err(_) => {
+                    eprintln!("[rpc] fatal: the RPC server panicked; stopping the node");
+                    std::process::exit(1);
+                }
+            }
+        });
         (flag, handle)
     };
 

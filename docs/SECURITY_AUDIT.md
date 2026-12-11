@@ -126,15 +126,23 @@ Read-only review followed by fixes. Nothing was compiled or run by the reviewer;
 | 15 | `src/rpc.rs` parameters | The `xepay` client sends every argument as a string, but the fee of `sendtoaddress` / `sendmessage` and the heights of `getmessages` were read as JSON numbers only | A custom fee or height range was silently ignored | Numbers and strings of digits are accepted; any other value is an error |
 | 16 | `Cargo.toml`, `crypto/Cargo.toml` | `pbkdf2` 0.13 does not match `sha2` 0.10 (`digest` 0.11 against 0.10); `bincode` 3.0.0 is a `compile_error!` stub | The project did not build | `pbkdf2` 0.12 and `bincode` 1.3 (same output, same on-disk format). `Cargo.lock` must be regenerated |
 
-`tests/repo/test_security.py` (`SourceGuardTests`) fails if the old patterns return (a copy in `backupwallet`, `write_all` in the P2P layer, an idle poll above 5 ms, a mismatched `pbkdf2` / `sha2` pair, `bincode` 3).
+| 17 | `src/bin/xepayd.rs` | The RPC server runs on its own blocking thread. A panic in it ended only that thread (the result was never looked at until shutdown) | The node went on as a half-dead process: P2P up, RPC gone, no way to stop it except with a signal. (A panic needs a bug in a handler plus an authenticated call; none is known.) | Fail-stop: the RPC thread catches the panic and ends the process (exit code 1), like the P2P task already does, so a supervisor restarts the node from its saved state |
+
+`tests/repo/test_security.py` (`SourceGuardTests`) fails if the old patterns return (a copy in `backupwallet`, `write_all` in the P2P layer, an idle poll above 5 ms, a mismatched `pbkdf2` / `sha2` pair, `bincode` 3, an RPC thread without the fail-stop).
 
 ### Read and found safe
 
 Framing and message decoding limits, the HTTP layer of the RPC server (limits, timeouts, constant-time login, loopback only), `submitblock`, arithmetic in validation and state (`checked_*`), the `unwrap()` / `expect()` sites in p2p, validation, blockchain, block and transaction, the bounds of the orphan, side-chain and mempool pools, the all-or-nothing reorganization (`switch_branch` and the journal), wallet encryption, `verify_strict`, the wallet nonce and atomic wallet write, and the random number source for nonces and salts.
 
+### Second pass for crashes (no new remote crash found)
+
+Read in full: `handshake.rs`, `block_store.rs`, the P2P message decoder (every length is checked before it is used; counts are capped before any allocation), `trie.rs`, `connect_block` and the block candidate builder, the uncle ancestry rule, bech32 and merkle code, the retarget code. Every `unwrap()`, `expect()`, slice, division and subtraction in the non-test code of `storage/`, `storage.rs`, `wallet.rs`, `p2p/sync.rs`, `p2p/message.rs`, `blockchain.rs`, `validation.rs`, `block.rs`, `transaction.rs`, `pow.rs`, `base58.rs` and `bech32.rs` was listed and each risky one checked against its guard. The chain lives behind a tokio `RwLock` (no lock poisoning); the only `std` mutex shared with the network task is the peer registry, which is held for a few plain statements.
+
+Remaining design facts (not bugs): a panic in the P2P task stops the whole process (fail-stop by design, the state is recovered from disk at the next start), and the whole active chain is kept in memory.
+
 ### Not read in depth, and open points
 
-- `connect_block` / `disconnect_block`, the trie and state root code, block store crash recovery, the uncle rules in detail, `handshake.rs` and most of `wallet.rs` were not reviewed line by line in this round (earlier rounds above covered the money paths). This is a gap, not a finding.
+- `disconnect_block` / `rollback_block` and the rest of `storage/state.rs`, `reorg_journal.rs` recovery on a damaged journal, the `network.rs` message handlers other than the write path, and most of `wallet.rs` were not reviewed line by line. This is a gap, not a finding.
 - `walletpassphrase` starts a sleeping thread per call (authenticated callers only). Repeated calls with a long timeout hold one thread each.
 - Some lookups scan the whole chain or the whole mempool (`chain.chain.iter().any(..)`). They are slow on a long chain but bounded; they are not a way to create coins.
 - Not done, because it needs a new dependency: zeroing keys and the passphrase in memory, a memory-hard key derivation function (Argon2id).

@@ -156,6 +156,14 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertLessEqual(int(m.group(1)), 5)
 
+    def test_rpc_panic_stops_the_node(self):
+        # a panic in the RPC thread must not leave a half-dead node (P2P up, RPC gone)
+        d = read("src/bin/xepayd.rs")
+        i = d.index("spawn_blocking(move ||")
+        block = d[i:i + 700]
+        self.assertIn("catch_unwind", block)
+        self.assertIn("process::exit(1)", block)
+
     def test_dependency_pairs_that_must_match(self):
         crypto = read("crypto/Cargo.toml")
         pbkdf2 = re.search(r'^pbkdf2 = \{ version = "([^"]+)"', crypto, re.M).group(1)
