@@ -46,6 +46,8 @@ While the node runs:
 xepay backupwallet "/safe/place/wallet-backup.dat"
 ```
 
+The destination must be a new file name. The command refuses to overwrite an existing file (use a name with the date, for example `wallet-2026-12-11.dat`). This protects you from emptying the wallet by naming the wallet itself as the destination.
+
 Or stop the node (`xepay stop`) and copy `wallet.dat` from the data directory.
 
 Rules for a good backup:

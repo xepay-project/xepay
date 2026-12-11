@@ -2993,11 +2993,36 @@ fn m_backupwallet(req: &RpcRequest) -> RpcResponse {
         return RpcResponse::err("wallet file does not exist");
     }
 
-    match std::fs::copy(&src, &dest) {
-        Ok(_) => RpcResponse::ok(json!({
+    // SECURITY: the standard file copy function opens the destination with truncation. A destination that is
+    // the wallet itself (same path, a relative path or a symlink to it) would empty the
+    // wallet, and any other existing file would be overwritten. The backup is therefore
+    // written with `create_new` (O_EXCL: it fails if the name exists and never follows a
+    // symlink) and, on Unix, with the mode 0600 like the wallet.
+    let copy = || -> std::io::Result<()> {
+        let mut input = std::fs::File::open(&src)?;
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut output = opts.open(&dest)?;
+        let result = std::io::copy(&mut input, &mut output).and_then(|_| output.sync_all());
+        if result.is_err() {
+            drop(output);
+            let _ = std::fs::remove_file(&dest);
+        }
+        result
+    };
+    match copy() {
+        Ok(()) => RpcResponse::ok(json!({
             "source": datadir::as_str(&src),
             "destination": dest,
         })),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            RpcResponse::err("backup destination already exists; choose a new file name")
+        }
         Err(e) => RpcResponse::err(&format!("backup failed: {}", e)),
     }
 }

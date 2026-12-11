@@ -132,5 +132,34 @@ class PolicyDocumentTests(unittest.TestCase):
         self.assertIn("no consensus change", text.lower())
 
 
+class SourceGuardTests(unittest.TestCase):
+    """Static guards for bugs that were found by reading (nothing is compiled here)."""
+
+    def test_backupwallet_never_truncates_or_overwrites(self):
+        rpc = read("src/rpc.rs")
+        body = rpc[rpc.index("fn m_backupwallet"):]
+        body = body[: body.index("\nfn ")]
+        self.assertIn("create_new(true)", body)
+        self.assertNotIn("fs::copy", body, "fs::copy truncates the destination (it could be wallet.dat)")
+
+    def test_dependency_pairs_that_must_match(self):
+        crypto = read("crypto/Cargo.toml")
+        pbkdf2 = re.search(r'^pbkdf2 = \{ version = "([^"]+)"', crypto, re.M).group(1)
+        sha2 = re.search(r'^sha2 = \{ version = "([^"]+)"', crypto, re.M).group(1)
+        # pbkdf2 0.12 works with digest 0.10 (sha2 0.10); pbkdf2 0.13 needs digest 0.11 (sha2 0.11)
+        self.assertEqual({"0.12": "0.10", "0.13": "0.11"}[pbkdf2], sha2)
+
+    def test_bincode_is_not_the_compile_error_stub(self):
+        # bincode 3.0 only contains compile_error!("https://xkcd.com/2347/")
+        manifest = read("Cargo.toml")
+        version = re.search(r'^bincode = "([^"]+)"', manifest, re.M).group(1)
+        self.assertFalse(version.startswith("3"), version)
+        lock = read("Cargo.lock")
+        m = re.search(r'name = "bincode"\nversion = "([^"]+)"', lock)
+        if m:
+            self.assertFalse(m.group(1).startswith("3"), "Cargo.lock still has bincode " + m.group(1) +
+                             ": run cargo update -p bincode --precise 1.3.3")
+
+
 if __name__ == "__main__":
     unittest.main()

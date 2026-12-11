@@ -193,7 +193,7 @@ Set a label for a wallet address.
 The balance of an address, or of the whole wallet.
 .TP
 \fBbackupwallet\fR \fIdestination\fR
-Copy the file wallet.dat to the destination. See the file
+Copy the file wallet.dat to the destination. The destination must not exist yet (an existing file is never overwritten); the copy gets the mode 0600. See the file
 .B docs/BACKUP_AND_RECOVERY.md
 of the source.
 .TP
