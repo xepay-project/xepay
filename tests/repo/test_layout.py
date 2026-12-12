@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT
 MOD_RE = re.compile(
     r'^\s*(?:#\[path\s*=\s*"([^"]+)"\]\s*)?(?:pub(?:\([a-z]+\))?\s+)?mod\s+([a-z_0-9]+)\s*;', re.M)
+NAMED_AFTER_FOLDER = {"wallet", "rpc"}
 GROUPS = {"chain", "consensus", "keys", "node", "p2p", "rpc", "storage", "wallet"}
 
 
@@ -51,10 +52,13 @@ class LayoutTests(unittest.TestCase):
         lib = (ROOT / "lib.rs").read_text(encoding="utf-8")
         for g in GROUPS:
             self.assertRegex(lib, r"(?m)^pub mod %s;" % g)
-            main = ROOT / g / ("%s.rs" % g if g == "wallet" else "mod.rs")
+            main = ROOT / g / ("%s.rs" % g if g in NAMED_AFTER_FOLDER else "mod.rs")
             self.assertTrue(main.is_file(), g)
         # the wallet folder names its main file wallet.rs and has several files
         self.assertIn('#[path = "wallet/wallet.rs"]', lib)
+        self.assertIn('#[path = "rpc/rpc.rs"]', lib)
+        self.assertFalse((ROOT / "rpc" / "mod.rs").exists())
+        self.assertFalse((ROOT / "crypto" / "src" / "ed25519").exists(), "ed25519 needs the node's address code")
         self.assertGreaterEqual(len(list((ROOT / "wallet").glob("*.rs"))), 4)
         self.assertFalse((ROOT / "wallet" / "mod.rs").exists())
 

@@ -5,7 +5,7 @@
 """Tests of the Python client in clients/python (xepay_rpc.py and the examples).
 
 The client talks to a stand-in node (tests/repo/fake_node.py) that follows the protocol of
-rpc/mod.rs. Some checks read the Rust source, so the client cannot silently drift away from the
+rpc/rpc.rs. Some checks read the Rust source, so the client cannot silently drift away from the
 node: the list of methods, the amount rules, the data directory and the login.
 """
 
@@ -668,7 +668,7 @@ class ExampleTests(unittest.TestCase):
 class NodeSourceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        text = read("rpc/mod.rs")
+        text = read("rpc/rpc.rs")
         block = text[text.index("match req.method.as_str() {"):text.index('_ => RpcResponse::err("unknown method")')]
         cls.dispatch = set()
         for arm in re.findall(r'^\s*((?:"[a-z0-9]+"\s*\|?\s*)+)=>', block, re.M):
@@ -677,7 +677,7 @@ class NodeSourceTests(unittest.TestCase):
     def test_the_methods_of_the_client_are_the_methods_of_the_node(self):
         self.assertGreater(len(self.dispatch), 40)
         self.assertEqual(set(x.METHODS), self.dispatch,
-                         "METHODS in clients/python/xepay_rpc.py differs from dispatch() in rpc/mod.rs")
+                         "METHODS in clients/python/xepay_rpc.py differs from dispatch() in rpc/rpc.rs")
         self.assertEqual(len(set(x.METHODS)), len(x.METHODS), "a method is listed twice")
 
     def test_the_command_line_client_only_uses_known_methods(self):
@@ -686,7 +686,7 @@ class NodeSourceTests(unittest.TestCase):
         self.assertEqual(used - set(x.METHODS), set())
 
     def test_the_protocol_has_not_changed(self):
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         self.assertIn("pub struct RpcResponse", rpc)
         for field in ("pub ok: bool", "pub result: Value", "pub error: String"):
             self.assertIn(field, rpc)
@@ -698,16 +698,16 @@ class NodeSourceTests(unittest.TestCase):
 
     def test_the_cookie_is_sent_as_it_is_and_not_as_basic(self):
         """The node compares the Authorization header with the cookie text itself."""
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         self.assertIn("ct_eq(auth_header.as_bytes(), self.state.cookie.as_bytes())", rpc)
         self.assertIn('format!("__cookie__:{}", random)', rpc)
 
     def test_the_node_is_only_reachable_on_loopback(self):
-        self.assertIn("starts_with(\"127.0.0.1\") || cfg.rpc_addr.starts_with(\"localhost\")", read("rpc/mod.rs"))
+        self.assertIn("starts_with(\"127.0.0.1\") || cfg.rpc_addr.starts_with(\"localhost\")", read("rpc/rpc.rs"))
 
     def test_whole_number_parameters_are_read_by_the_helper_that_accepts_text(self):
         """The client sends fees and heights as numbers, the CLI as text: the node reads both."""
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         self.assertEqual(rpc.count("optional_u64_param(req.params.get("), 4)
         self.assertNotIn("req.params.get(3).and_then(|v| v.as_u64())", rpc)
         self.assertNotIn("req.params.get(2).and_then(|v| v.as_u64())", rpc)

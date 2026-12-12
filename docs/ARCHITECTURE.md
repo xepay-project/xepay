@@ -13,7 +13,7 @@ consensus/    spec (network constants), rules (rule schedule), genesis, pow
 keys/         ed25519 (keys, signing, addresses), base58, bech32
 node/         config (config file), datadir, utils
 p2p/          peer-to-peer network (framing, messages, handshake, sync, peers)
-rpc/          JSON-RPC server (mod.rs) and its login (auth.rs)
+rpc/          JSON-RPC server (rpc.rs) and its login (auth.rs)
 storage/      block files, state database, trie, undo data, reorganization journal
 wallet/       wallet.rs (Wallet), entry.rs (one key), accounts.rs (new address), file.rs (wallet.dat), encrypt.rs
 cmd/          xepay (CLI), xepayd (node), xepay-miner, xepay-genesis
@@ -50,7 +50,7 @@ proof of work and encryption primitives.
 4. **P2P (`p2p/`)**
    TCP, custom framing, handshake, headers-first sync, side-chain pool and reorganization (`sync.rs`), peer management, anchors, ban manager. One task serves all connections with non-blocking reads and writes (`network.rs`).
 
-5. **RPC and CLI (`rpc/mod.rs`, `rpc/auth.rs`, `cmd/xepay.rs`)**
+5. **RPC and CLI (`rpc/rpc.rs`, `rpc/auth.rs`, `cmd/xepay.rs`)**
    JSON over HTTP (`POST /` with `{"method", "params"}`) with cookie or Basic authentication on the loopback interface only, and the `xepay` command line client.
 
 6. **Core crate (`core/`)**: `xepay-core`, a stand-alone Ed25519 account and consensus core prepared for a Falcon-512 upgrade. The node does not depend on it yet (see `core/README.md`).

@@ -43,7 +43,7 @@ class WalletRegressionTests(unittest.TestCase):
             self.assertIn("fn %s" % name, tests)
 
     def test_wallet_rpc_commands_are_wired(self):
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         for command in ("walletpassphrase", "walletlock", "encryptwallet"):
             self.assertIn('"%s" =>' % command, rpc)
         self.assertIn("MAX_UNLOCK_SECS", rpc)
@@ -138,7 +138,7 @@ class SourceGuardTests(unittest.TestCase):
     """Static guards for bugs that were found by reading (nothing is compiled here)."""
 
     def test_backupwallet_never_truncates_or_overwrites(self):
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         body = rpc[rpc.index("fn m_backupwallet"):]
         body = body[: body.index("\nfn ")]
         self.assertIn("create_new(true)", body)
@@ -167,7 +167,7 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIn("process::exit(1)", block)
 
     def test_the_node_never_expects_on_rpc_or_network_data(self):
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         i = rpc.index("try_add_new_address")
         self.assertNotIn(".expect(", rpc[i - 600:i + 1200], "key generation can fail: answer with an error")
         self.assertNotIn("KeyPair::generate().expect", rpc)

@@ -300,7 +300,7 @@ class ManPageContent(unittest.TestCase):
         # call_and_print never sets an exit code: the page must say so
         text = man_text("man/xepay.1")
         self.assertIn("The exit status is 0 also when the node answers with an error", text)
-        rpc = read("rpc/mod.rs")
+        rpc = read("rpc/rpc.rs")
         body = rpc[rpc.index("pub fn call_and_print"):]
         body = body[: body.index("\n}\n")]
         self.assertNotIn("process::exit", body)

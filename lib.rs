@@ -27,9 +27,10 @@ pub mod consensus;
 pub mod keys;
 pub mod node;
 pub mod p2p;
+// Folders that name their main file after the folder (not `mod.rs`).
+#[path = "rpc/rpc.rs"]
 pub mod rpc;
 pub mod storage;
-// The wallet folder names its main file `wallet.rs` (not `mod.rs`).
 #[path = "wallet/wallet.rs"]
 pub mod wallet;
 

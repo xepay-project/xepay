@@ -4,7 +4,7 @@
 
 """A small stand-in for the RPC server of a XEPAY node, for the tests of the clients.
 
-It follows rpc/mod.rs: `POST /` with a JSON body {"method": ..., "params": [...]}; the Authorization
+It follows rpc/rpc.rs: `POST /` with a JSON body {"method": ..., "params": [...]}; the Authorization
 header must be exactly the cookie or the Basic login; the answer is {"ok", "result", "error"} with
 HTTP 200, 400 (bad request), 401 (login refused) or 503 (busy), and `Connection: close`.
 

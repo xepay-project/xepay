@@ -4,6 +4,7 @@
 
 //! The JSON-RPC server and its methods. Login handling is in `auth`.
 
+#[path = "auth.rs"]
 pub mod auth;
 
 use crate::blockchain::{self, Blockchain};

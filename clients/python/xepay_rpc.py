@@ -61,7 +61,7 @@ NETWORKS = {
 COOKIE_FILE = ".cookie"
 CONFIG_FILE = "xepay.conf"
 
-# Every method that a node answers (rpc/mod.rs, `dispatch`). tests/repo/test_clients.py compares this
+# Every method that a node answers (rpc/rpc.rs, `dispatch`). tests/repo/test_clients.py compares this
 # list with the Rust source, so a method that is added to the node is reported here.
 METHODS = (
     "getinfo", "getsupplyinfo", "getblockchaininfo", "getnetworkinfo", "getpeerinfo",

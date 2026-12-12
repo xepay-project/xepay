@@ -71,7 +71,7 @@ Tests that share global state use `serial_test`. Under `cargo nextest` they run 
 - Applying blocks to the state (money conservation check): `chain/blockchain.rs` (`connect_block`), `storage/state.rs`
 - Rule schedule and constants: `consensus/`
 - P2P message parsing and sync: `p2p/`
-- RPC methods: `rpc/mod.rs`
+- RPC methods: `rpc/rpc.rs`
 - Wallet and encryption: `wallet/` (`encrypt.rs`, `file.rs`), `crypto/src/encryption.rs`
 - Security notes and past audits: `docs/SECURITY.md`, `docs/SECURITY_AUDIT.md`, and the root `SECURITY.md` for reporting
 
