@@ -96,7 +96,7 @@ class BumpVersionTests(unittest.TestCase):
     def test_rules_cover_the_places_that_the_version_test_checks(self):
         paths = {rule.path for rule in bump.RULES}
         for needed in ("Cargo.toml", "crypto/Cargo.toml", "core/Cargo.toml", "Cargo.lock",
-                       "src/consensus/spec.rs", "src/p2p/message.rs", "src/tests/message_test.rs",
+                       "src/consensus/spec.rs", "src/p2p/message.rs",
                        "docs/SPECIFICATION.md", "AGENTS.md", "packaging/rpm/xepay.spec",
                        "packaging/homebrew/xepay.rb", "packaging/scoop/xepay.json",
                        "packaging/winget/XepayProject.Xepay.yaml",
@@ -113,7 +113,6 @@ class BumpVersionTests(unittest.TestCase):
         self.assertEqual(bump.current_version(self.root), "9.9.9")
         self.assertIn('pub const VERSION: &str = "9.9.9";', (self.root / "src/consensus/spec.rs").read_text())
         self.assertIn("/xepay:9.9.9/", (self.root / "src/p2p/message.rs").read_text())
-        self.assertIn("/xepay:9.9.9/", (self.root / "src/tests/message_test.rs").read_text())
         self.assertIn("Version:        9.9.9", (self.root / "packaging/rpm/xepay.spec").read_text())
         self.assertIn("download/v9.9.9/", (self.root / "packaging/scoop/xepay.json").read_text())
 

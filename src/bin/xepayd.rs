@@ -118,7 +118,10 @@ fn main() {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .unwrap()
+        .unwrap_or_else(|e| {
+            eprintln!("error: cannot start the async runtime: {}", e);
+            std::process::exit(1);
+        })
         .block_on(async_main(selected_network, is_daemon_child));
 }
 

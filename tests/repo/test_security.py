@@ -164,6 +164,60 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIn("catch_unwind", block)
         self.assertIn("process::exit(1)", block)
 
+    def test_the_node_never_expects_on_rpc_or_network_data(self):
+        rpc = read("src/rpc.rs")
+        i = rpc.index("try_add_new_address")
+        self.assertNotIn(".expect(", rpc[i - 600:i + 1200], "key generation can fail: answer with an error")
+        self.assertNotIn("KeyPair::generate().expect", rpc)
+        self.assertIn("try_add_new_address", rpc)
+        self.assertNotIn("peer_registry.lock().unwrap()", rpc)
+        self.assertNotIn("peer_registry.lock().unwrap()", read("src/p2p/network.rs"))
+
+    def test_headers_replies_carry_no_bodies(self):
+        net = read("src/p2p/network.rs")
+        body = net[net.index("fn build_headers_response"):]
+        body = body[: body.index("\npub fn spawn(")]
+        self.assertIn("header_only()", body)
+        self.assertNotIn("transactions.clear()", body, "clearing only the transactions keeps the uncles")
+        blk = read("src/block.rs")
+        f = blk[blk.index("pub fn header_only"):]
+        f = f[: f.index("\n    }\n")]
+        self.assertNotIn(".clone();", f.split("Block {")[0], "do not clone the whole block first")
+        self.assertIn("uncles: Vec::new()", f)
+        self.assertIn("transactions: Vec::new()", f)
+
+    def test_remembered_hashes_are_bounded(self):
+        inv = read("src/p2p/inv.rs")
+        self.assertIn("MAX_KNOWN_BLOCKS", inv)
+        self.assertIn("MAX_KNOWN_TXS", inv)
+        self.assertNotIn("known_blocks: HashSet", inv)
+        self.assertNotIn("known_txs: HashSet", inv)
+
+    def test_inv_getdata_notfound_are_capped_and_use_the_hash_index(self):
+        net = read("src/p2p/network.rs")
+        self.assertIn("const MAX_ITEMS_PER_INV_MESSAGE", net)
+        for name in ("Message::Inv(items) =>", "Message::GetData(items) =>", "Message::NotFound(items) =>"):
+            i = net.index(name)
+            self.assertIn("MAX_ITEMS_PER_INV_MESSAGE", net[i:i + 1500], name)
+        i = net.index("Message::GetData(items) =>")
+        j = net.index("Message::GetHeaders(loc) =>")
+        handler = net[i:j]
+        self.assertNotIn("to_send", handler, "answers must be queued one by one, not collected first")
+        self.assertNotIn("chain.chain.iter()", handler)
+        # notfound must not write into the cache that all peers share
+        k = handler.index("Message::NotFound")
+        self.assertNotIn("self.inv.add_", handler[k:])
+        self.assertIn("is_in_flight", handler[k:])
+        for path in ("src/p2p/network.rs", "src/p2p/sync.rs"):
+            src = read(path)
+            self.assertNotIn("chain.chain.iter().any(|b| b.hash", src, path)
+            self.assertNotIn("chain.chain.iter().find(|b| b.hash", src, path)
+            self.assertNotIn("chain.chain.iter().find(|b| &b.hash", src, path)
+
+    def test_the_hash_index_is_part_of_both_blockchain_constructors(self):
+        self.assertIn("hash_index:", read("src/blockchain.rs"))
+        self.assertIn("hash_index:", read("src/storage.rs"))
+
     def test_dependency_pairs_that_must_match(self):
         crypto = read("crypto/Cargo.toml")
         pbkdf2 = re.search(r'^pbkdf2 = \{ version = "([^"]+)"', crypto, re.M).group(1)

@@ -163,10 +163,13 @@ impl Wallet {
         })
     }
 
-    pub fn add_new_address(&mut self, label: String) -> String {
-        let kp = KeyPair::generate().expect("keypair generation failed");
-        let addr =
-            address::address_from_public_key(&kp.public_key).expect("address generation failed");
+    /// Create a new key and address and add them to the wallet. An error
+    /// (the operating system could not supply random bytes) is returned, never
+    /// raised as a panic: this runs inside an RPC call, and a panic there stops
+    /// the node.
+    pub fn try_add_new_address(&mut self, label: String) -> Result<String, String> {
+        let kp = KeyPair::generate()?;
+        let addr = address::address_from_public_key(&kp.public_key)?;
 
         let entry = WalletEntry {
             address: addr.clone(),
@@ -177,7 +180,14 @@ impl Wallet {
             encryption_nonce: String::new(),
         };
         self.entries.push(entry);
-        addr
+        Ok(addr)
+    }
+
+    /// Same as `try_add_new_address` for tests and tools that cannot continue
+    /// without a key anyway. The node itself must use `try_add_new_address`.
+    pub fn add_new_address(&mut self, label: String) -> String {
+        self.try_add_new_address(label)
+            .expect("key generation failed")
     }
 
     pub fn get_entry(&self, address: &str) -> Option<&WalletEntry> {

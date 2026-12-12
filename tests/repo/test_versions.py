@@ -38,7 +38,6 @@ class VersionTests(unittest.TestCase):
     def test_p2p_user_agent(self):
         needle = "/xepay:%s/" % self.version
         self.assertIn(needle, read("src/p2p/message.rs"))
-        self.assertIn(needle, read("src/tests/message_test.rs"))
 
     def test_release_note_exists_for_this_version(self):
         path = "docs/release-history/release-v%s.md" % self.version

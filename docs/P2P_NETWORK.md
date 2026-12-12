@@ -66,8 +66,9 @@ Reorganizations never go below the highest checkpoint that is already in the cha
 
 - At most 115 inbound connections, 8 full-relay and 2 block-relay-only outbound connections. A connection
   has 30 seconds to finish the handshake.
-- Maximum payload 32 MiB, 50,000 `inv` items and 1,000 `addr` items per message, with per-peer rate limits
+- Maximum payload 32 MiB, 50,000 `inv` items and 1,000 `addr` items per message (the decoder limits), with per-peer rate limits
   (50 transactions, 100 `inv` and 20 `headers` messages per second).
+- The node acts on at most 1,000 items of one `inv`, `getdata` or `notfound` message; a larger message is punished. An honest node announces one item per `inv`. The remembered block and transaction hashes are bounded (100,000 and 200,000, oldest forgotten first).
 - The node serves all connections from one task, so the network code never waits on one peer:
   - Writes are non-blocking. Data for a peer is queued (at most 16 MiB per peer) and sent as far as the
     socket accepts it. A peer that makes no progress at all for 60 seconds while data is queued is

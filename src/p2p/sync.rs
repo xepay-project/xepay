@@ -316,6 +316,14 @@ impl SyncState {
         }
     }
 
+    /// Was this block asked from this peer and not yet answered?
+    pub fn is_in_flight(&self, peer_id: u64, hash: &str) -> bool {
+        self.peer_states
+            .get(&peer_id)
+            .map(|s| s.in_flight.contains(hash))
+            .unwrap_or(false)
+    }
+
     /// Drop a single block from the in-flight set of a peer.
     ///
     /// This is called when the peer reports that it does not have the
@@ -596,7 +604,7 @@ impl SyncState {
             return Err(format!("node halted, chain state is inconsistent: {}", f));
         }
         // Duplicate check.
-        if chain.chain.iter().any(|b| b.hash == block.hash)
+        if chain.has_block_hash(&block.hash)
             || sync_state.side_chain_pool.contains_key(&block.hash)
         {
             return Ok(BlockOutcome::Duplicate);
@@ -742,7 +750,7 @@ impl SyncState {
         let ancestor_hash = new_block.previous_hash.clone();
         let ancestor_index;
 
-        match chain.chain.iter().find(|b| b.hash == ancestor_hash) {
+        match chain.block_by_hash(&ancestor_hash) {
             Some(our_block) => {
                 ancestor_index = our_block.index;
                 // The state is rolled back to the ancestor, so the ancestor
@@ -793,7 +801,7 @@ impl SyncState {
         // checked, so a forged block with a huge claimed `chainwork` could
         // roll the chain back and replace it. Run the full structural
         // validation against the real ancestor before anything is changed.
-        let ancestor_block = match chain.chain.iter().find(|b| b.hash == ancestor_hash) {
+        let ancestor_block = match chain.block_by_hash(&ancestor_hash) {
             Some(b) => b.clone(), // copy of the real parent block on our chain
             None => return Err("reorg rejected: ancestor block not found".into()), // cannot happen, checked above
         };
@@ -1556,11 +1564,11 @@ fn reorganize(chain: &mut Blockchain, sync_state: &mut SyncState) -> Result<(), 
     let mut ancestor_hash: Option<String> = None;
 
     while let Some(current) = cursor {
-        if chain.chain.iter().any(|b| b.hash == current.hash) {
+        if chain.has_block_hash(&current.hash) {
             ancestor_hash = Some(current.hash);
             break;
         }
-        if chain.chain.iter().any(|b| b.hash == current.previous_hash) {
+        if chain.has_block_hash(&current.previous_hash) {
             ancestor_hash = Some(current.previous_hash.clone());
             new_branch.push(current);
             break;
@@ -1655,7 +1663,7 @@ fn reorganize(chain: &mut Blockchain, sync_state: &mut SyncState) -> Result<(), 
 /// block against the active tip. This is the entry point used by the
 /// RPC `submitblock` handler and by the miner.
 pub fn accept_block(chain: &mut Blockchain, block: Block) -> Result<(), String> {
-    if chain.chain.iter().any(|b| b.hash == block.hash) {
+    if chain.has_block_hash(&block.hash) {
         return Err("block already exists".into());
     }
 
@@ -1665,7 +1673,7 @@ pub fn accept_block(chain: &mut Blockchain, block: Block) -> Result<(), String> 
     };
 
     if block.previous_hash != prev.hash {
-        if chain.chain.iter().any(|b| b.hash == block.previous_hash) {
+        if chain.has_block_hash(&block.previous_hash) {
             return SyncState::handle_reorg(chain, block);
         } else {
             return Err(format!(

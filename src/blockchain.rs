@@ -501,9 +501,73 @@ pub struct Blockchain {
     /// repairs itself from the block store and the reorganization journal
     /// at the next start.
     pub fault: Option<String>,
+    /// Lookup table from block hash to height (see `ChainHashIndex`).
+    pub hash_index: std::sync::Mutex<ChainHashIndex>,
+}
+
+/// A table from block hash to height, so that "do I have this block?" is one
+/// lookup and not a scan of the whole chain. A peer can ask this question
+/// thousands of times per message, and the scan used to run while the chain
+/// lock was held.
+///
+/// `chain` is a public vector that reorganizations and tests change in many
+/// places, so the table is not kept up to date by every writer. It is rebuilt
+/// on demand: it remembers the chain length and the tip hash it was built for
+/// and, when either differs, it is updated (one appended block) or rebuilt
+/// (anything else). A positive answer is always checked against the chain
+/// itself, so a stale entry can never return a wrong block.
+#[derive(Debug, Default)]
+pub struct ChainHashIndex {
+    len: usize,
+    tip: String,
+    heights: std::collections::HashMap<String, usize>,
+}
+
+impl ChainHashIndex {
+    fn refresh(&mut self, chain: &[Block]) {
+        let tip = chain.last().map(|b| b.hash.as_str()).unwrap_or("");
+        if self.len == chain.len() && self.tip == tip {
+            return;
+        }
+        let appended_one = chain.len() == self.len.saturating_add(1)
+            && self.len > 0
+            && chain
+                .get(self.len - 1)
+                .map(|b| b.hash == self.tip)
+                .unwrap_or(false);
+        if appended_one {
+            if let Some(b) = chain.last() {
+                self.heights.insert(b.hash.clone(), chain.len() - 1);
+            }
+        } else {
+            self.heights.clear();
+            for (i, b) in chain.iter().enumerate() {
+                self.heights.insert(b.hash.clone(), i);
+            }
+        }
+        self.len = chain.len();
+        self.tip = tip.to_string();
+    }
 }
 
 impl Blockchain {
+    /// The block with this hash, if it is on the active chain.
+    pub fn block_by_hash(&self, hash: &str) -> Option<&Block> {
+        let height = {
+            // A poisoned lock only means another thread panicked while it
+            // held the table; the table is rebuilt from the chain anyway.
+            let mut index = self.hash_index.lock().unwrap_or_else(|e| e.into_inner());
+            index.refresh(&self.chain);
+            index.heights.get(hash).copied()
+        }?;
+        self.chain.get(height).filter(|b| b.hash == hash)
+    }
+
+    /// Is the block with this hash on the active chain?
+    pub fn has_block_hash(&self, hash: &str) -> bool {
+        self.block_by_hash(hash).is_some()
+    }
+
     pub fn new() -> Self {
         let genesis = Block::genesis();
 
@@ -537,6 +601,7 @@ impl Blockchain {
             addresses: vec!["GENESIS".to_string()],
             state,
             fault: None,
+            hash_index: std::sync::Mutex::new(ChainHashIndex::default()),
         }
     }
 

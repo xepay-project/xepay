@@ -214,10 +214,37 @@ impl Block {
     /// Header-only copy (no transactions). From the activation height the
     /// hash does not depend on the transactions, so it can be verified.
     pub fn header_only(&self) -> Block {
-        let mut h = self.clone();
-        h.transactions.clear();
-        h.uncles.clear(); // the header commits to them through `uncles_hash`
-        h
+        // Built field by field: cloning the whole block first and clearing the
+        // bodies afterwards copies every transaction, which is a large
+        // allocation for each header of a `headers` reply. The struct literal
+        // has to name every field, so a new field cannot be forgotten here.
+        Block {
+            nversion: self.nversion,
+            index: self.index,
+            timestamp: self.timestamp,
+            mined_at: self.mined_at.clone(),
+            mined_for: self.mined_for.clone(),
+            previous_hash: self.previous_hash.clone(),
+            merkle_root: self.merkle_root.clone(),
+            hash: self.hash.clone(),
+            nonce: self.nonce,
+            nbits: self.nbits,
+            reward: self.reward,
+            subsidy: self.subsidy,
+            total_fees: self.total_fees,
+            coinbase_txid: self.coinbase_txid.clone(),
+            blockchain_size: self.blockchain_size,
+            genesis_output_script: self.genesis_output_script.clone(),
+            miner_pubkey: self.miner_pubkey.clone(),
+            miner_signature: self.miner_signature.clone(),
+            chainwork: self.chainwork,
+            transactions: Vec::new(),
+            state_root: self.state_root.clone(),
+            transaction_root: self.transaction_root.clone(),
+            receipt_root: self.receipt_root.clone(),
+            uncles_hash: self.uncles_hash.clone(),
+            uncles: Vec::new(), // the header commits to them through `uncles_hash`
+        }
     }
 
     /// True when `hash` can be recomputed from the header alone.

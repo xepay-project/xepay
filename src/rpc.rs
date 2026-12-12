@@ -9,7 +9,7 @@ use crate::consensus::spec::Network;
 use crate::datadir;
 use crate::ed25519::{address, keypair::KeyPair};
 use crate::p2p::addnode::{self, AddedNodeList};
-use crate::p2p::network::{NetworkCommand, PeerInfo, PeerRegistry};
+use crate::p2p::network::{lock_registry, NetworkCommand, PeerInfo, PeerRegistry};
 use crate::pow;
 use crate::storage;
 use crate::transaction::Transaction;
@@ -813,7 +813,7 @@ impl RpcHandler {
     }
 
     fn m_getnetworkinfo(&self) -> RpcResponse {
-        let reg = self.state.peer_registry.lock().unwrap();
+        let reg = lock_registry(&self.state.peer_registry);
         let connected = reg.iter().filter(|p| p.state == "Connected").count();
         RpcResponse::ok(json!({
             "network": self.state.network.name(),
@@ -829,7 +829,7 @@ impl RpcHandler {
     }
 
     fn m_getpeerinfo(&self) -> RpcResponse {
-        let reg = self.state.peer_registry.lock().unwrap();
+        let reg = lock_registry(&self.state.peer_registry);
         let peers: Vec<Value> = reg
             .iter()
             .map(|p| {
@@ -895,7 +895,7 @@ impl RpcHandler {
             }
         }
         // Copy the registry first: resolving a name below must not hold its lock.
-        let peers: Vec<PeerInfo> = self.state.peer_registry.lock().unwrap().clone();
+        let peers: Vec<PeerInfo> = lock_registry(&self.state.peer_registry).clone();
         let out: Vec<Value> = list
             .iter()
             .map(|node| {
@@ -934,7 +934,7 @@ impl RpcHandler {
             .get(1)
             .and_then(|v| v.as_u64())
             .or_else(|| req.params.first().and_then(|v| v.as_u64()));
-        let peers: Vec<PeerInfo> = self.state.peer_registry.lock().unwrap().clone();
+        let peers: Vec<PeerInfo> = lock_registry(&self.state.peer_registry).clone();
         let not_found = "Error: Node not found in connected nodes";
         let cmd = match (address, node_id) {
             (Some(_), Some(_)) => {
@@ -976,7 +976,7 @@ impl RpcHandler {
 
     /// `getconnectioncount`: number of connections to other nodes.
     fn m_getconnectioncount(&self) -> RpcResponse {
-        let n = self.state.peer_registry.lock().unwrap().len();
+        let n = lock_registry(&self.state.peer_registry).len();
         RpcResponse::ok(json!(n))
     }
 
@@ -1256,7 +1256,7 @@ impl RpcHandler {
         let prev = chain.chain.last().unwrap().clone();
 
         if block.previous_hash != prev.hash {
-            if chain.chain.iter().any(|b| b.hash == block.previous_hash) {
+            if chain.has_block_hash(&block.previous_hash) {
                 println!("[rpc] submitblock: potential reorg detected, calling handle_reorg");
                 let result = crate::p2p::sync::SyncState::handle_reorg(&mut chain, block.clone());
                 // A reorganization that failed and could not be undone halts the node.
@@ -1414,7 +1414,7 @@ impl RpcHandler {
             None => return RpcResponse::err("getblock requires a hash"),
         };
         let chain = self.state.chain.blocking_read();
-        let block = match chain.chain.iter().find(|b| b.hash == hash) {
+        let block = match chain.block_by_hash(&hash) {
             Some(b) => b,
             None => return RpcResponse::err("block not found"),
         };
@@ -1452,7 +1452,7 @@ impl RpcHandler {
         };
 
         let chain = self.state.chain.blocking_read();
-        let block = match chain.chain.iter().find(|b| b.hash == hash) {
+        let block = match chain.block_by_hash(&hash) {
             Some(b) => b,
             None => return RpcResponse::err("block not found"),
         };
@@ -1542,7 +1542,7 @@ impl RpcHandler {
                     let mut cursor = Some(entry.clone());
                     let mut reaches_active = false;
                     while let Some(current) = cursor {
-                        if chain.chain.iter().any(|b| b.hash == current.hash) {
+                        if chain.has_block_hash(&current.hash) {
                             reaches_active = true;
                             break;
                         }
@@ -2485,8 +2485,14 @@ impl RpcHandler {
             }
         }
 
-        let addr = w.add_new_address("default".to_string());
-        let entry = w.get_entry(&addr).unwrap().clone();
+        let addr = match w.try_add_new_address("default".to_string()) {
+            Ok(a) => a,
+            Err(e) => return RpcResponse::err(&format!("failed to create a key: {}", e)),
+        };
+        let entry = match w.get_entry(&addr) {
+            Some(e) => e.clone(),
+            None => return RpcResponse::err("the new address is missing from the wallet"),
+        };
 
         match w.save_default() {
             Ok(_) => RpcResponse::ok(json!({
@@ -2527,9 +2533,14 @@ impl RpcHandler {
             }
         }
 
-        let kp = KeyPair::generate().expect("keypair generation failed");
-        let address = address::address_from_public_key_bech32(&kp.public_key)
-            .expect("bech32 address generation failed");
+        let kp = match KeyPair::generate() {
+            Ok(k) => k,
+            Err(e) => return RpcResponse::err(&format!("failed to create a key: {}", e)),
+        };
+        let address = match address::address_from_public_key_bech32(&kp.public_key) {
+            Ok(a) => a,
+            Err(e) => return RpcResponse::err(&format!("failed to create an address: {}", e)),
+        };
 
         let entry = WalletEntry {
             address: address.clone(),

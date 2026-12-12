@@ -39,6 +39,12 @@ const MAX_WRITE_BUFFER: usize = 16 * 1024 * 1024;
 const MAX_TX_PER_SECOND: u32 = 50;
 const MAX_INV_PER_SECOND: u32 = 100;
 const MAX_HEADERS_PER_SECOND: u32 = 20;
+/// Most items accepted in one `inv`, `getdata` or `notfound` message. An
+/// honest node announces one item per `inv` and asks for at most
+/// `MAX_BLOCKS_IN_TRANSIT_PER_PEER` blocks plus a few transactions. The wire
+/// decoder allows 50,000 items; handling that many cost one lookup, and for
+/// `getdata` one cloned block, per item.
+const MAX_ITEMS_PER_INV_MESSAGE: usize = 1_000;
 /// Upper bound on the in-memory header chain (memory DoS guard).
 const MAX_HEADER_CHAIN: usize = 400_000;
 const RATE_LIMIT_WINDOW_SECS: u64 = 1;
@@ -121,6 +127,13 @@ pub struct PeerInfo {
 }
 
 pub type PeerRegistry = Arc<Mutex<Vec<PeerInfo>>>;
+
+/// Lock the peer registry. The registry is a plain list that is rewritten as a
+/// whole, so a lock that was poisoned by a panic elsewhere is still safe to
+/// use: take the data instead of panicking in every later caller.
+pub fn lock_registry(registry: &PeerRegistry) -> std::sync::MutexGuard<'_, Vec<PeerInfo>> {
+    registry.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 #[derive(Debug, Clone)]
 pub enum NetworkCommand {
@@ -534,7 +547,7 @@ impl Network {
     }
 
     fn update_registry(&self) {
-        let mut reg = self.peer_registry.lock().unwrap();
+        let mut reg = lock_registry(&self.peer_registry);
         reg.clear();
         for peer in self.peer_manager.all_peers() {
             if peer.state == PeerState::Disconnected || peer.state == PeerState::Banned {
@@ -1424,6 +1437,11 @@ impl Network {
                     }
                 }
 
+                if items.len() > MAX_ITEMS_PER_INV_MESSAGE {
+                    self.punish(id, 20, "oversized inv message").await;
+                    return;
+                }
+
                 let new_items = self.inv.filter_new(&items);
                 if new_items.is_empty() {
                     return;
@@ -1433,7 +1451,7 @@ impl Network {
                 let mut to_request = Vec::new();
                 for inv in &new_items {
                     if inv.inv_type == InvType::Block {
-                        if chain.chain.iter().any(|b| b.hash == inv.hash) {
+                        if chain.has_block_hash(&inv.hash) {
                             self.inv.add_block(&inv.hash);
                             continue;
                         }
@@ -1462,52 +1480,63 @@ impl Network {
                 }
             }
             Message::GetData(items) => {
-                let chain = self.chain.read().await;
-                let mut to_send: Vec<Message> = Vec::new();
+                if items.len() > MAX_ITEMS_PER_INV_MESSAGE {
+                    self.punish(id, 20, "oversized getdata message").await;
+                    return;
+                }
+                // Every answer is queued as soon as it is built. Collecting
+                // all of them first held up to one full copy of each
+                // requested block in memory at the same time, before the
+                // write buffer limit could stop it. The chain is reached
+                // through its own handle so that `self` stays free for
+                // `queue_message` while the read guard is held.
+                let chain_handle = self.chain.clone();
+                let chain = chain_handle.read().await;
+                let mut asked: HashSet<String> = HashSet::new();
                 let mut not_found: Vec<Inventory> = Vec::new();
                 for inv in items {
-                    match inv.inv_type {
-                        InvType::Block => {
-                            if let Some(b) =
-                                chain.chain.iter().find(|b| b.hash == inv.hash).cloned()
-                            {
-                                to_send.push(Message::Block(Box::new(b)));
-                            } else {
-                                not_found.push(inv.clone());
+                    if !asked.insert(inv.hash.clone()) {
+                        continue; // the same item twice in one request
+                    }
+                    let reply = match inv.inv_type {
+                        InvType::Block => chain
+                            .block_by_hash(&inv.hash)
+                            .map(|b| Message::Block(Box::new(b.clone()))),
+                        InvType::Transaction => chain
+                            .mempool
+                            .iter()
+                            .find(|t| t.txid == inv.hash)
+                            .map(|t| Message::Tx(t.clone())),
+                    };
+                    match reply {
+                        Some(msg) => {
+                            if !self.queue_message(id, &msg) {
+                                return; // write buffer full, stop answering
                             }
                         }
-                        InvType::Transaction => {
-                            if let Some(tx) =
-                                chain.mempool.iter().find(|t| t.txid == inv.hash).cloned()
-                            {
-                                to_send.push(Message::Tx(tx));
-                            } else {
-                                not_found.push(inv.clone());
-                            }
-                        }
+                        None => not_found.push(inv),
                     }
                 }
                 drop(chain);
-                for msg in to_send {
-                    self.queue_message(id, &msg);
-                }
                 if !not_found.is_empty() {
                     self.queue_message(id, &Message::NotFound(not_found));
                 }
             }
             Message::NotFound(items) => {
+                if items.len() > MAX_ITEMS_PER_INV_MESSAGE {
+                    self.punish(id, 20, "oversized notfound message").await;
+                    return;
+                }
                 for inv in items {
-                    self.sync_state.remove_in_flight(id, &inv.hash);
-                    // Remember the hash so that the same missing item is
-                    // not requested again from this peer in the same
-                    // session.
-                    match inv.inv_type {
-                        InvType::Block => {
-                            self.inv.add_block(&inv.hash);
-                        }
-                        InvType::Transaction => {
-                            self.inv.add_tx(&inv.hash);
-                        }
+                    // Only a block that WAS asked from this peer is released.
+                    // Nothing is remembered in the shared inventory cache: it
+                    // is shared by all peers, so a peer that said "not found"
+                    // for a real block or transaction would hide it from the
+                    // announcements of every other peer.
+                    if inv.inv_type == InvType::Block
+                        && self.sync_state.is_in_flight(id, &inv.hash)
+                    {
+                        self.sync_state.remove_in_flight(id, &inv.hash);
                     }
                 }
             }
@@ -2117,7 +2146,7 @@ fn build_headers_response(chain: &Blockchain, loc: &BlockLocator) -> Vec<Block> 
     // Bitcoin). Each lookup scans the whole chain, so 5000 locators from one
     // peer used to burn a lot of CPU while the chain lock was held.
     for h in loc.locator_hashes.iter().take(101) {
-        if let Some(b) = chain.chain.iter().find(|b| &b.hash == h) {
+        if let Some(b) = chain.block_by_hash(h) {
             start = b.index.saturating_add(1);
             break;
         }
@@ -2141,9 +2170,9 @@ fn build_headers_response(chain: &Blockchain, loc: &BlockLocator) -> Vec<Block> 
             break;
         }
         approx_bytes += approx;
-        let mut hb = b.clone();
-        hb.transactions.clear();
-        out.push(hb);
+        // `header_only` drops the transactions AND the uncles: the decoder
+        // refuses a header that carries either.
+        out.push(b.header_only());
     }
     out
 }

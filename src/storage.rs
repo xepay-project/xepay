@@ -320,6 +320,7 @@ pub fn load_chain() -> std::io::Result<Blockchain> {
         addresses: Vec::new(),
         state,
         fault: None,
+        hash_index: std::sync::Mutex::new(crate::blockchain::ChainHashIndex::default()),
     };
 
     // Populate the address list from the state snapshot and from the
