@@ -68,7 +68,7 @@ futures = "0.3"
 xepay-crypto = { path = "crypto" }
 
 # Address encoding: Base58Check and Bech32 are implemented from scratch in
-# keys/base58.rs and keys/bech32.rs (no external crates).
+# crypto/src/base58.rs and crypto/src/bech32.rs (no external crates).
 
 # Storage.
 rlp = "0.5"

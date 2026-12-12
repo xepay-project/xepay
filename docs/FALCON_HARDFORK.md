@@ -2,7 +2,7 @@
 
 This guide shows where to plug Falcon-512 / FN-DSA into the stand-alone `xepay-core` crate
 (`core/src/`) at a future hard fork **without touching balances or the addresses of existing `0x01`
-accounts**. The node (`keys/ed25519/`) uses Ed25519 only and is not wired to `xepay-core` yet
+accounts**. The node (`crypto/src/ed25519/`) uses Ed25519 only and is not wired to `xepay-core` yet
 (see `core/README.md`); the node needs the same migration in stages when the core is adopted.
 File names below are relative to `core/src/`.
 

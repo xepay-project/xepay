@@ -58,16 +58,47 @@ class LayoutTests(unittest.TestCase):
         self.assertIn('#[path = "wallet/wallet.rs"]', lib)
         self.assertIn('#[path = "rpc/rpc.rs"]', lib)
         self.assertFalse((ROOT / "rpc" / "mod.rs").exists())
-        self.assertFalse((ROOT / "crypto" / "src" / "ed25519").exists(), "ed25519 needs the node's address code")
+        self.assertTrue((ROOT / "crypto" / "src" / "ed25519" / "mod.rs").is_file())
+        self.assertFalse((ROOT / "keys" / "ed25519").exists())
         self.assertGreaterEqual(len(list((ROOT / "wallet").glob("*.rs"))), 4)
         self.assertFalse((ROOT / "wallet" / "mod.rs").exists())
 
     def test_the_flat_module_paths_are_still_exported(self):
         lib = (SRC / "lib.rs").read_text(encoding="utf-8")
+        uses = " ".join(re.findall(r"(?m)^pub use [^;]+;", lib))
         for name in ("block", "blockchain", "pow", "transaction", "validation", "base58", "bech32",
                      "ed25519", "config", "datadir", "utils"):
-            self.assertRegex(lib, r"pub use [a-z_]+::\{[^}]*\b%s\b" % name, name)
+            self.assertRegex(uses, r"\b%s\b" % name, name)
         self.assertIn("pub use rpc::auth as rpc_auth;", lib)
+
+    def test_the_crypto_crate_does_not_depend_on_the_node(self):
+        for path in (ROOT / "crypto" / "src").rglob("*.rs"):
+            text = path.read_text(encoding="utf-8")
+            for forbidden in ("crate::blockchain", "crate::consensus", "crate::chain", "xepay::", "spec::current_network"):
+                self.assertNotIn(forbidden, text, "%s uses %s" % (path.relative_to(ROOT), forbidden))
+        manifest = (ROOT / "crypto" / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertNotRegex(manifest, r'(?m)^xepay\s*=')
+        self.assertIn("optional = true", manifest.split("[features]")[0])
+        full = re.search(r"(?m)^full\s*=\s*\[([^\]]*)\]", manifest).group(1)
+        for dep in ("ed25519-dalek", "rand"):
+            self.assertIn('"dep:%s"' % dep, full)
+        lib = (ROOT / "crypto" / "src" / "lib.rs").read_text(encoding="utf-8")
+        for mod in ("base58", "bech32", "ed25519"):
+            self.assertRegex(lib, r'#\[cfg\(feature = "full"\)\]\s*pub mod %s;' % mod)
+        # the core crate must stay free of external dependencies from xepay-crypto
+        core = (ROOT / "core" / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertRegex(core, r"xepay-crypto\s*=\s*\{[^}]*default-features\s*=\s*false")
+
+    def test_the_node_keeps_the_network_part_of_the_addresses(self):
+        addr = (ROOT / "keys" / "address.rs").read_text(encoding="utf-8")
+        for fn in ("address_from_public_key", "verify_legacy_address", "address_from_public_key_bech32",
+                   "verify_bech32_address", "address_hash20"):
+            self.assertIn("pub fn %s(" % fn, addr)
+        self.assertIn("legacy_prefix_byte()", addr)
+        self.assertIn("bech32_hrp()", addr)
+        lib = (ROOT / "lib.rs").read_text(encoding="utf-8")
+        self.assertIn("pub use keys::ed25519;", lib)
+        self.assertIn("pub use xepay_crypto::{base58, bech32};", lib)
 
     def test_the_executables_are_in_cmd(self):
         manifest = (ROOT / "Cargo.toml").read_text(encoding="utf-8")

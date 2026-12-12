@@ -8,7 +8,7 @@
 //! alphabet is the same one Bitcoin uses; the 4-byte checksum is the first
 //! four bytes of a double SHA3-256 of the payload.
 
-use xepay_crypto::sha3_256_hex;
+use crate::sha3_256_hex;
 
 /// The Base58 alphabet (no `0`, `O`, `I` and `l`).
 const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";

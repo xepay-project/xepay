@@ -42,9 +42,9 @@ HERE = Path(__file__).resolve().parent
 # Constants (mirrored from the Rust source; checked by tests/repo/test_vectors.py)
 # ---------------------------------------------------------------------------------------------
 
-KDF_DOMAIN = b"XEPAY_KDF_V1"  # keys/ed25519/mod.rs
-ALGO_ED25519 = 0x01  # keys/ed25519/mod.rs
-ADDR_SUFFIX = b"addr"  # keys/ed25519/address.rs
+KDF_DOMAIN = b"XEPAY_KDF_V1"  # crypto/src/ed25519/mod.rs
+ALGO_ED25519 = 0x01  # crypto/src/ed25519/mod.rs
+ADDR_SUFFIX = b"addr"  # crypto/src/ed25519/address.rs
 TX_DOMAIN = "XEPAY_TX_V1"  # chain/transaction.rs
 MESSAGE_PREFIX = "[MSG]"  # consensus/rules.rs
 MIN_MESSAGE_AMOUNT = 1  # consensus/rules.rs
@@ -301,7 +301,7 @@ def bech32_checksum_ok(text):
 # ---------------------------------------------------------------------------------------------
 
 def derive_seed(master, index):
-    """Seed of key number `index` (keys/ed25519/keypair.rs, derive_seed)."""
+    """Seed of key number `index` (crypto/src/ed25519/keypair.rs, derive_seed)."""
     return sha3(KDF_DOMAIN + master + bytes([ALGO_ED25519]) + index.to_bytes(8, "big"))
 
 
@@ -311,7 +311,7 @@ def key_at(master, index):
 
 
 def hash20(public_key):
-    """20-byte hash of a public key (keys/ed25519/address.rs, pubkey_hash20)."""
+    """20-byte hash of a public key (crypto/src/ed25519/address.rs, pubkey_hash20)."""
     return sha3(public_key + ADDR_SUFFIX)[:20]
 
 

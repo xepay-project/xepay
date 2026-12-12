@@ -10,7 +10,7 @@ The repository root has one folder per domain:
 ```
 chain/        block, blockchain (chain state), transaction, validation, pow (proof of work check)
 consensus/    spec (network constants), rules (rule schedule), genesis, pow
-keys/         ed25519 (keys, signing, addresses), base58, bech32
+keys/         addresses of the running network (ed25519.rs, address.rs); the primitives are in crypto/
 node/         config (config file), datadir, utils
 p2p/          peer-to-peer network (framing, messages, handshake, sync, peers)
 rpc/          JSON-RPC server (rpc.rs) and its login (auth.rs)
@@ -19,13 +19,15 @@ wallet/       wallet.rs (Wallet), entry.rs (one key), accounts.rs (new address),
 cmd/          xepay (CLI), xepayd (node), xepay-miner, xepay-genesis
 lib.rs        module list; re-exports the flat paths (xepay::block, xepay::rpc_auth, ...)
 tests/        integration/ (Rust tests, one binary) and repo/ (Python checks of the repository)
-crypto/       the crate xepay-crypto (SHA3, Xephash, AES-GCM, PBKDF2)
+crypto/       the crate xepay-crypto: SHA3, Xephash, AES-GCM, PBKDF2, ed25519/, base58, bech32
 core/         the crate xepay-core
 docs/ man/ scripts/ packaging/ docker/ clients/ contrib/ test-vectors/ fuzz/ benches/ assets/
 ```
 
-`keys/` holds the node's own key and address code; the separate crate in `crypto/` holds the hash,
-proof of work and encryption primitives.
+`crypto/` holds the primitives and knows nothing about the node: Ed25519 keys, signing and verification,
+Base58 / Bech32 and the address derivation, where the legacy prefix byte and the Bech32 prefix are
+arguments. `keys/` is the thin node side that fills in the prefixes of the network the node runs on
+(`keys/address.rs`), so `xepay::ed25519::address::address_from_public_key(pk)` keeps its signature.
 
 ## Components
 
@@ -34,11 +36,11 @@ proof of work and encryption primitives.
    and every validation rule (`validation.rs`, error codes `E0xx`). `blockchain.rs` holds the
    chain, the mempool, the fee market, difficulty, block connection and the checkpoints.
 
-2. **Cryptography (`crypto/`, `keys/ed25519/`)**
+2. **Cryptography (`crypto/`, `crypto/src/ed25519/`)**
    - `crypto/src/sha3.rs`: SHA3-256 (streaming and one-shot).
    - `crypto/src/xephash.rs`: the Xephash proof of work (cache, dataset, light and full mode).
    - `crypto/src/encryption.rs`: AES-256-GCM and PBKDF2 for the wallet.
-   - `keys/ed25519/`: Ed25519 keys, key chain, signing, strict verification and address / auth-hash derivation (Base58Check and Bech32).
+   - `crypto/src/ed25519/`: Ed25519 keys, key chain, signing, strict verification and address / auth-hash derivation (Base58Check and Bech32).
 
 3. **Storage (`storage/mod.rs`, `storage/`)**
    - `state.rs`: the account state in LevelDB with an in-memory block batch, one atomic synced commit per block, undo data for reorgs (last 1,000 blocks) and the state root. The public key registry code is present but disabled.

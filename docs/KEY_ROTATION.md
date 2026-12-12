@@ -20,7 +20,7 @@
 
 | Topic | File |
 |---|---|
-| keys, signing, strict verification, address hash | `keys/ed25519/` |
+| keys, signing, strict verification, address hash | `crypto/src/ed25519/` |
 | `next_auth_hash`, signing digest, `sign` | `chain/transaction.rs` |
 | `auth_hash` field and RLP encoding (5 items when empty, 6 otherwise) | `storage/account.rs` |
 | rotation in the same account write as the payment | `StateDB::apply_transaction_with_auth` |

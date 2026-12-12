@@ -112,14 +112,14 @@ class ConstantsMatchTheNodeTests(unittest.TestCase):
             self.assertEqual(re.search(r'pub const BECH32_HRP_%s: &str = "([^"]+)";' % upper, chain).group(1), hrp)
 
     def test_key_derivation_constants(self):
-        mod = read("keys/ed25519/mod.rs")
+        mod = read("crypto/src/ed25519/mod.rs")
         self.assertIn('pub const KDF_DOMAIN: &[u8] = b"%s";' % self.gen.KDF_DOMAIN.decode(), mod)
         self.assertIn("pub const ALGO_ED25519: u8 = 0x%02x;" % self.gen.ALGO_ED25519, mod)
-        self.assertIn('payload.extend_from_slice(b"%s");' % self.gen.ADDR_SUFFIX.decode(), read("keys/ed25519/address.rs"))
+        self.assertIn('payload.extend_from_slice(b"%s");' % self.gen.ADDR_SUFFIX.decode(), read("crypto/src/ed25519/address.rs"))
 
     def test_key_derivation_order_of_fields(self):
         """seed = sha3(KDF_DOMAIN || master || algo || index as 8 bytes big endian)."""
-        text = read("keys/ed25519/keypair.rs")
+        text = read("crypto/src/ed25519/keypair.rs")
         order = [text.index(s) for s in (
             "extend_from_slice(KDF_DOMAIN)", "extend_from_slice(master)",
             "buf.push(ALGO_ED25519)", "extend_from_slice(&index.to_be_bytes())")]

@@ -7,7 +7,7 @@
 use ed25519_dalek::SigningKey;
 use rand::rngs::OsRng;
 use rand::RngCore;
-use xepay_crypto::sha3_256;
+use crate::sha3_256;
 
 use super::{wipe, ALGO_ED25519, KDF_DOMAIN, PUBLIC_KEY_SIZE, SECRET_KEY_SIZE};
 

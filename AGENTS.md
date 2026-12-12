@@ -18,7 +18,7 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 | `cmd/` | `xepay` (CLI), `xepayd` (node), `xepay-miner`, `xepay-genesis` |
 | `consensus/` | Network constants, rule schedule (soft-fork activation heights), pinned genesis |
 | `tests/integration/` | Integration and regression tests |
-| `crypto/` | `xepay-crypto`: hashing, Xephash, wallet encryption |
+| `crypto/` | `xepay-crypto`: hashing, Xephash, wallet encryption, Ed25519 (`crypto/src/ed25519/`), Base58, Bech32. It must not depend on the node |
 | `core/` | `xepay-core`: stand-alone primitives with almost no dependencies |
 | `docs/` | Specification, consensus rules, security notes, wallet and RPC documentation |
 | `contrib/`, `assets/` | Helper scripts, config example, systemd unit, branding files |
