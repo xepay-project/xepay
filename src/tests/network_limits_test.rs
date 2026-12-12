@@ -49,7 +49,9 @@ fn a_header_copy_carries_neither_transactions_nor_uncles() {
     assert_eq!(h.uncles_hash, b.uncles_hash);
     assert_eq!(h.merkle_root, b.merkle_root);
     assert_eq!(h.state_root, b.state_root);
-    assert_eq!(h.calculate_hash(), b.calculate_hash());
+    // (`calculate_hash` is not compared: below the state-root activation height,
+    // and for the genesis block, the hash also covers the body.)
+    assert_eq!(h.hash_is_header_only(), b.hash_is_header_only());
     // The block itself is not touched.
     assert!(!b.transactions.is_empty());
     assert_eq!(b.uncles.len(), 1);

@@ -1414,7 +1414,7 @@ impl RpcHandler {
             None => return RpcResponse::err("getblock requires a hash"),
         };
         let chain = self.state.chain.blocking_read();
-        let block = match chain.block_by_hash(&hash) {
+        let block = match chain.block_by_hash(hash) {
             Some(b) => b,
             None => return RpcResponse::err("block not found"),
         };
@@ -1452,7 +1452,7 @@ impl RpcHandler {
         };
 
         let chain = self.state.chain.blocking_read();
-        let block = match chain.block_by_hash(&hash) {
+        let block = match chain.block_by_hash(hash) {
             Some(b) => b,
             None => return RpcResponse::err("block not found"),
         };

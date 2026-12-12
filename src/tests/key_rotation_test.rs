@@ -7,6 +7,7 @@
 // already used, a zero or unchanged next key, a forged signature and the
 // encoding of the new account field must all behave exactly as specified.
 
+use serial_test::serial;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use xepay::blockchain::Blockchain;
@@ -119,6 +120,7 @@ fn signature_covers_the_next_auth_hash() {
 }
 
 #[test]
+#[serial]
 fn pending_transactions_chain_through_the_rotating_keys() {
     with_temp_datadir(|| {
         let mut chain = Blockchain::new();
@@ -153,6 +155,7 @@ fn pending_transactions_chain_through_the_rotating_keys() {
 }
 
 #[test]
+#[serial]
 fn a_key_that_was_already_used_cannot_sign_again() {
     with_temp_datadir(|| {
         let mut chain = Blockchain::new();
@@ -188,6 +191,7 @@ fn a_key_that_was_already_used_cannot_sign_again() {
 }
 
 #[test]
+#[serial]
 fn zero_or_unchanged_next_auth_hash_is_rejected() {
     with_temp_datadir(|| {
         let mut chain = Blockchain::new();
@@ -234,6 +238,7 @@ fn zero_or_unchanged_next_auth_hash_is_rejected() {
 }
 
 #[test]
+#[serial]
 fn a_foreign_key_cannot_spend_the_account() {
     with_temp_datadir(|| {
         let mut chain = Blockchain::new();
@@ -252,6 +257,7 @@ fn a_foreign_key_cannot_spend_the_account() {
 }
 
 #[test]
+#[serial]
 fn a_block_may_carry_a_chain_of_rotating_transactions_but_not_a_reused_key() {
     with_temp_datadir(|| {
         let mut chain = Blockchain::new();
@@ -272,6 +278,7 @@ fn a_block_may_carry_a_chain_of_rotating_transactions_but_not_a_reused_key() {
 }
 
 #[test]
+#[serial]
 fn state_stores_the_rotation_and_encodes_it_compatibly() {
     with_temp_datadir(|| {
         let mut chain = Blockchain::new();
