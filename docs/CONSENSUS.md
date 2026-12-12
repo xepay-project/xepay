@@ -47,7 +47,7 @@ See `XEPHASH.md`. The block id (`hash`) is the SHA3-256 hash of the full header;
 
 ## Activation (hard fork)
 
-State root (with the transaction and receipt roots and uncles) and Xephash activate at heights set in `src/consensus/rules.rs` (see `SPECIFICATION.md`, section 8). Blocks below the activation keep the old rules, so the existing chain stays valid. Every node must upgrade before the activation height.
+State root (with the transaction and receipt roots and uncles) and Xephash activate at heights set in `consensus/rules.rs` (see `SPECIFICATION.md`, section 8). Blocks below the activation keep the old rules, so the existing chain stays valid. Every node must upgrade before the activation height.
 
 ## Genesis
 

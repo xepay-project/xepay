@@ -27,7 +27,7 @@ full = ["dep:hex", "dep:aes-gcm", "dep:pbkdf2", "dep:sha2", "dep:base64"]
 # The CLI prints hex, so it is only built when the `full` feature is on.
 [[bin]]
 name = "xephash"
-path = "src/bin/xephash.rs"
+path = "cmd/xephash.rs"
 required-features = ["full"]
 
 [dev-dependencies]

@@ -2,7 +2,7 @@
 # Distributed under the Apache License, see the accompanying
 # file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
 
-"""The pinned genesis constants of src/consensus/genesis.rs against contrib/genesis_check.py.
+"""The pinned genesis constants of consensus/genesis.rs against contrib/genesis_check.py.
 
 genesis_check.py re-implements the genesis block in Python (it reproduced the constants that were
 pinned earlier, byte for byte). These tests recompute the hash of every network from the pinned
@@ -28,7 +28,7 @@ def load_checker():
 
 
 def rust_const(name):
-    m = re.search(r'pub const %s: [^=]+=\s*"?([^";\s]+)"?;' % re.escape(name), read("src/consensus/genesis.rs"))
+    m = re.search(r'pub const %s: [^=]+=\s*"?([^";\s]+)"?;' % re.escape(name), read("consensus/genesis.rs"))
     assert m, name + " not found in genesis.rs"
     return m.group(1)
 
@@ -39,7 +39,7 @@ class GenesisConstants(unittest.TestCase):
         cls.gc = load_checker()
 
     def test_message_and_secret_are_the_same_in_rust_python_and_docs(self):
-        rs = read("src/consensus/genesis.rs")
+        rs = read("consensus/genesis.rs")
         message = re.search(r'GENESIS_MESSAGE: &str =\s*"([^"]+)"', rs).group(1)
         secret = re.search(r'GENESIS_SECRET: &str = "([^"]+)"', rs).group(1)
         self.assertEqual(self.gc.MESSAGE, message)
@@ -48,7 +48,7 @@ class GenesisConstants(unittest.TestCase):
         self.assertIn("`%s`" % message, read("docs/GENESIS_AND_RULES.md"))
 
     def test_timestamps_and_times_match(self):
-        rs = read("src/consensus/genesis.rs")
+        rs = read("consensus/genesis.rs")
         for net, prefix in NETWORKS:
             with self.subTest(net=net):
                 const = "GENESIS_TIMESTAMP" if net == "main" else prefix + "GENESIS_TIMESTAMP"

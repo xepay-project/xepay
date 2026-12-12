@@ -2,6 +2,10 @@
 // Distributed under the Apache License, see the accompanying
 // file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
 
+//! The JSON-RPC server and its methods. Login handling is in `auth`.
+
+pub mod auth;
+
 use crate::blockchain::{self, Blockchain};
 use crate::config::Config;
 use crate::consensus;
@@ -2759,7 +2763,7 @@ impl RpcHandler {
                 "hash": b.hash,
                 "rust_line": format!("Checkpoint {{ height: {}, hash: \"{}\" }},", b.index, b.hash),
                 "confirmations": tip - b.index,
-                "hint": "paste the line into the checkpoint list of this network in src/blockchain.rs",
+                "hint": "paste the line into the checkpoint list of this network in chain/blockchain.rs",
             })),
             None => RpcResponse::err("block not found"),
         }

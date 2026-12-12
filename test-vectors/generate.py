@@ -42,12 +42,12 @@ HERE = Path(__file__).resolve().parent
 # Constants (mirrored from the Rust source; checked by tests/repo/test_vectors.py)
 # ---------------------------------------------------------------------------------------------
 
-KDF_DOMAIN = b"XEPAY_KDF_V1"  # src/ed25519/mod.rs
-ALGO_ED25519 = 0x01  # src/ed25519/mod.rs
-ADDR_SUFFIX = b"addr"  # src/ed25519/address.rs
-TX_DOMAIN = "XEPAY_TX_V1"  # src/transaction.rs
-MESSAGE_PREFIX = "[MSG]"  # src/consensus/rules.rs
-MIN_MESSAGE_AMOUNT = 1  # src/consensus/rules.rs
+KDF_DOMAIN = b"XEPAY_KDF_V1"  # keys/ed25519/mod.rs
+ALGO_ED25519 = 0x01  # keys/ed25519/mod.rs
+ADDR_SUFFIX = b"addr"  # keys/ed25519/address.rs
+TX_DOMAIN = "XEPAY_TX_V1"  # chain/transaction.rs
+MESSAGE_PREFIX = "[MSG]"  # consensus/rules.rs
+MIN_MESSAGE_AMOUNT = 1  # consensus/rules.rs
 
 NETWORKS = [
     # name, magic bytes, p2p port, rpc port, legacy prefix byte, bech32 hrp
@@ -301,7 +301,7 @@ def bech32_checksum_ok(text):
 # ---------------------------------------------------------------------------------------------
 
 def derive_seed(master, index):
-    """Seed of key number `index` (src/ed25519/keypair.rs, derive_seed)."""
+    """Seed of key number `index` (keys/ed25519/keypair.rs, derive_seed)."""
     return sha3(KDF_DOMAIN + master + bytes([ALGO_ED25519]) + index.to_bytes(8, "big"))
 
 
@@ -311,7 +311,7 @@ def key_at(master, index):
 
 
 def hash20(public_key):
-    """20-byte hash of a public key (src/ed25519/address.rs, pubkey_hash20)."""
+    """20-byte hash of a public key (keys/ed25519/address.rs, pubkey_hash20)."""
     return sha3(public_key + ADDR_SUFFIX)[:20]
 
 
@@ -328,7 +328,7 @@ def u64(value):
 
 
 def compute_txid(tx):
-    """src/transaction.rs, compute_txid."""
+    """chain/transaction.rs, compute_txid."""
     payload = b"".join([
         tx["from"].encode(), b"\x00",
         tx["to"].encode(), b"\x00",
@@ -341,7 +341,7 @@ def compute_txid(tx):
 
 
 def signing_hash(tx, network):
-    """src/transaction.rs, signing_hash_for."""
+    """chain/transaction.rs, signing_hash_for."""
     payload = "|".join([
         TX_DOMAIN,
         network[1].hex(),
@@ -364,7 +364,7 @@ def new_tx(frm, to, amount, fee, nonce, note=""):
 
 
 def sign_tx(tx, master, network):
-    """src/transaction.rs, sign_opt: key number == nonce, next_auth_hash from key nonce + 1."""
+    """chain/transaction.rs, sign_opt: key number == nonce, next_auth_hash from key nonce + 1."""
     seed, public = key_at(master, tx["nonce"])
     _, next_public = key_at(master, tx["nonce"] + 1)
     tx["public_key"] = public
@@ -628,7 +628,7 @@ def vectors_transactions():
         "format_probe": {
             "description": "Digests of the fixed probe transaction (from 'probe-from', to 'probe-to', amount 1, fee 2, "
                            "nonce 3, note 'probe-note', public key 0x11 x32, signature 0x22 x64, next auth hash "
-                           "0x33 x20). They are part of the genesis commitment (src/transaction.rs, format_probe).",
+                           "0x33 x20). They are part of the genesis commitment (chain/transaction.rs, format_probe).",
             "probes": probes,
         },
         "coinbase": {"description": "Transaction id of COINBASE -> MINER with amount 0 and the given note.",

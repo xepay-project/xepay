@@ -1,0 +1,38 @@
+// Copyright (c) 2026 Aldianokto
+// Distributed under the Apache License, see the accompanying
+// file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
+//! XEPAY library crate.
+//!
+//! Layout of the repository root (one folder per domain, like a node client
+//! usually looks):
+//!
+//! - `chain/`     blocks, transactions, the chain state, validation, proof of work check
+//! - `consensus/` consensus parameters, rule schedule and the genesis block
+//! - `keys/`      Ed25519 keys and signatures, Base58 and Bech32 addresses
+//! - `node/`      configuration file, data directory, small helpers
+//! - `p2p/`       peer-to-peer network
+//! - `rpc/`       JSON-RPC server and its login
+//! - `storage/`   block files, state database, trie, undo data, reorganization journal
+//! - `wallet/`    wallet file and key management
+//! - `cmd/`       the executables (`xepay`, `xepayd`, `xepay-miner`, `xepay-genesis`)
+//! - `tests/`     `integration/` (Rust tests, one binary) and `repo/` (Python checks)
+//! - `crypto/`    the crate `xepay-crypto` (SHA3, Xephash, AES-GCM, PBKDF2), `core/` the crate `xepay-core`
+//!
+//! The older flat module paths (`xepay::block`, `xepay::blockchain`, ...) are
+//! kept as re-exports below, so code that uses them does not change.
+
+pub mod chain;
+pub mod consensus;
+pub mod keys;
+pub mod node;
+pub mod p2p;
+pub mod rpc;
+pub mod storage;
+pub mod wallet;
+
+// Flat paths, as before the files were sorted into folders.
+pub use chain::{block, blockchain, pow, transaction, validation};
+pub use keys::{base58, bech32, ed25519};
+pub use node::{config, datadir, utils};
+pub use rpc::auth as rpc_auth;

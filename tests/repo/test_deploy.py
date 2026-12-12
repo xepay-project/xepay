@@ -55,7 +55,7 @@ class PortTests(unittest.TestCase):
 
 class ConfigExampleTests(unittest.TestCase):
     def supported_keys(self):
-        source = read("src/config.rs")
+        source = read("node/config.rs")
         body = source[source.index("pub fn apply_key"):source.index("pub fn save_default")]
         return set(re.findall(r'^\s*"([a-z]+)"\s*(?:=>|\|)', body, re.M))
 
@@ -118,9 +118,9 @@ class DockerTests(unittest.TestCase):
                 self.assertIn("target/release/%s" % name, text, "%s does not copy %s" % (path, name))
 
     def test_binaries_exist_in_the_sources(self):
-        self.assertTrue(exists("src/xepay.rs"))
+        self.assertTrue(exists("cmd/xepay.rs"))
         for name in ("xepayd", "xepay-miner", "xepay-genesis"):
-            self.assertTrue(exists("src/bin/%s.rs" % name), name)
+            self.assertTrue(exists("cmd/%s.rs" % name), name)
 
     def test_healthcheck_file_is_used_and_not_ignored(self):
         self.assertIn("docker/healthcheck.sh", read("docker/Dockerfile.alpine"))

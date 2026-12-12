@@ -10,7 +10,7 @@ checks make sure that
 * the JSON files are exactly what the generator produces now (nobody edited them by hand),
 * the constants the generator copied from the node still equal the node's constants,
 * the files are complete and well formed, and
-* the Rust test that reads them (src/tests/vectors_test.rs) is wired in and reads every file.
+* the Rust test that reads them (tests/integration/vectors_test.rs) is wired in and reads every file.
 """
 
 import importlib.util
@@ -99,8 +99,8 @@ class ConstantsMatchTheNodeTests(unittest.TestCase):
         cls.gen = load_generator()
 
     def test_network_parameters(self):
-        spec = read("src/consensus/spec.rs")
-        chain = read("src/blockchain.rs")
+        spec = read("consensus/spec.rs")
+        chain = read("chain/blockchain.rs")
         for name, magic, p2p, rpc, prefix, hrp in self.gen.NETWORKS:
             upper = {"main": "MAIN", "test": "TEST", "regtest": "REGTEST"}[name]
             found = re.search(r"pub const NETWORK_MAGIC_%s: \[u8; 4\] = \[([^\]]+)\];" % upper, spec)
@@ -112,21 +112,21 @@ class ConstantsMatchTheNodeTests(unittest.TestCase):
             self.assertEqual(re.search(r'pub const BECH32_HRP_%s: &str = "([^"]+)";' % upper, chain).group(1), hrp)
 
     def test_key_derivation_constants(self):
-        mod = read("src/ed25519/mod.rs")
+        mod = read("keys/ed25519/mod.rs")
         self.assertIn('pub const KDF_DOMAIN: &[u8] = b"%s";' % self.gen.KDF_DOMAIN.decode(), mod)
         self.assertIn("pub const ALGO_ED25519: u8 = 0x%02x;" % self.gen.ALGO_ED25519, mod)
-        self.assertIn('payload.extend_from_slice(b"%s");' % self.gen.ADDR_SUFFIX.decode(), read("src/ed25519/address.rs"))
+        self.assertIn('payload.extend_from_slice(b"%s");' % self.gen.ADDR_SUFFIX.decode(), read("keys/ed25519/address.rs"))
 
     def test_key_derivation_order_of_fields(self):
         """seed = sha3(KDF_DOMAIN || master || algo || index as 8 bytes big endian)."""
-        text = read("src/ed25519/keypair.rs")
+        text = read("keys/ed25519/keypair.rs")
         order = [text.index(s) for s in (
             "extend_from_slice(KDF_DOMAIN)", "extend_from_slice(master)",
             "buf.push(ALGO_ED25519)", "extend_from_slice(&index.to_be_bytes())")]
         self.assertEqual(order, sorted(order))
 
     def test_transaction_format(self):
-        tx = read("src/transaction.rs")
+        tx = read("chain/transaction.rs")
         self.assertIn('"%s|{}|{:02x}|{}|{}|{}|{}|{}|{}|{}|{}"' % self.gen.TX_DOMAIN, tx)
         # The order of the fields of the txid payload.
         body = tx[tx.index("pub fn compute_txid"):tx.index("pub fn signing_hash")]
@@ -143,12 +143,12 @@ class ConstantsMatchTheNodeTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
 
     def test_message_constants(self):
-        rules = read("src/consensus/rules.rs")
+        rules = read("consensus/rules.rs")
         self.assertIn('pub const MESSAGE_PREFIX: &str = "%s";' % self.gen.MESSAGE_PREFIX, rules)
         self.assertIn("pub const MIN_MESSAGE_AMOUNT: u64 = %d;" % self.gen.MIN_MESSAGE_AMOUNT, rules)
 
     def test_probe_matches_format_probe_in_the_node(self):
-        tx = read("src/transaction.rs")
+        tx = read("chain/transaction.rs")
         probe = tx[tx.index("pub fn format_probe"):tx.index("impl Transaction")]
         for needle in ('from: "probe-from".into()', 'to: "probe-to".into()', "amount: 1,", "fee: 2,",
                        "nonce: 3,", 'note: "probe-note".into()', "vec![0x11;", "vec![0x22;", "vec![0x33;"):
@@ -258,20 +258,20 @@ class FileContentTests(unittest.TestCase):
 
 class RustTestWiringTests(unittest.TestCase):
     def test_module_is_registered(self):
-        self.assertIn("mod vectors_test;", read("src/tests/mod.rs"))
+        self.assertIn("mod vectors_test;", read("tests/integration/mod.rs"))
 
     def test_every_vector_file_is_read_by_the_rust_test(self):
-        text = read("src/tests/vectors_test.rs")
+        text = read("tests/integration/vectors_test.rs")
         for name in JSON_FILES:
             self.assertIn('include_str!("../../test-vectors/%s")' % name, text, name)
 
     def test_rust_test_does_not_use_global_state(self):
-        text = read("src/tests/vectors_test.rs")
+        text = read("tests/integration/vectors_test.rs")
         for forbidden in ("set_current_network", "set_var", "datadir", "Wallet::", ".sign("):
             self.assertNotIn(forbidden, text, "vectors_test.rs must not touch %s" % forbidden)
 
     def test_rust_test_has_a_test_for_each_area(self):
-        text = read("src/tests/vectors_test.rs")
+        text = read("tests/integration/vectors_test.rs")
         for name in ("sha3_256_matches_the_vectors", "key_derivation_matches_the_vectors",
                      "addresses_match_the_vectors", "invalid_addresses_are_refused",
                      "network_parameters_match_the_vectors", "signed_transactions_match_the_vectors",

@@ -74,8 +74,8 @@ def cargo_version():
 
 
 def const_u16(name):
-    """Value of `pub const NAME: u16 = N;` in src/consensus/spec.rs."""
-    match = re.search(r"pub const %s: u16 = (\d+);" % re.escape(name), read("src/consensus/spec.rs"))
+    """Value of `pub const NAME: u16 = N;` in consensus/spec.rs."""
+    match = re.search(r"pub const %s: u16 = (\d+);" % re.escape(name), read("consensus/spec.rs"))
     if not match:
         raise AssertionError("constant %s not found in spec.rs" % name)
     return int(match.group(1))

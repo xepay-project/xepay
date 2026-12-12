@@ -36,7 +36,7 @@ fn main() {
     println!();
     println!("============================================================");
     println!("  XEPCHAIN GENESIS ({})", selected_network.name());
-    println!("  (copy into src/consensus/genesis.rs)");
+    println!("  (copy into consensus/genesis.rs)");
     println!("============================================================");
     println!();
 

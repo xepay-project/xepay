@@ -1,0 +1,67 @@
+# Copyright (c) 2026 Aldianokto
+# Distributed under the Apache License, see the accompanying
+# file LICENSE or https://www.apache.org/licenses/LICENSE-2.0.
+
+"""The layout of the repository root: every module file is declared, nothing is left over."""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT
+MOD_RE = re.compile(r"^\s*(?:pub(?:\([a-z]+\))?\s+)?mod\s+([a-z_0-9]+)\s*;", re.M)
+GROUPS = {"chain", "consensus", "keys", "node", "p2p", "rpc", "storage", "wallet"}
+
+
+def declared_files(file: Path, seen: set) -> None:
+    """Follow `mod x;` declarations from `file` and record every file reached."""
+    seen.add(file)
+    text = file.read_text(encoding="utf-8")
+    is_root = file.name in ("mod.rs", "lib.rs")
+    base = file.parent if is_root else file.parent / file.stem
+    for name in MOD_RE.findall(text):
+        for candidate in (base / (name + ".rs"), base / name / "mod.rs"):
+            if candidate.exists():
+                declared_files(candidate, seen)
+                break
+        else:
+            raise AssertionError("%s declares mod %s but the file is missing" % (file.relative_to(ROOT), name))
+
+
+class LayoutTests(unittest.TestCase):
+    def test_every_module_file_is_declared_and_every_declaration_has_a_file(self):
+        seen: set = set()
+        declared_files(SRC / "lib.rs", seen)
+        found = {p for g in GROUPS for p in (SRC / g).rglob("*.rs")}
+        self.assertEqual(sorted(str(p.relative_to(ROOT)) for p in found - seen), [])
+
+    def test_there_is_no_src_folder_and_lib_rs_is_at_the_root(self):
+        self.assertFalse((ROOT / "src").exists())
+        self.assertTrue((ROOT / "lib.rs").is_file())
+        self.assertEqual(sorted(p.name for p in ROOT.glob("*.rs")), ["lib.rs"])
+
+    def test_the_domain_folders_exist_and_are_all_declared_in_lib_rs(self):
+        lib = (ROOT / "lib.rs").read_text(encoding="utf-8")
+        for g in GROUPS:
+            self.assertTrue((ROOT / g / "mod.rs").is_file(), g)
+            self.assertRegex(lib, r"(?m)^pub mod %s;" % g)
+
+    def test_the_flat_module_paths_are_still_exported(self):
+        lib = (SRC / "lib.rs").read_text(encoding="utf-8")
+        for name in ("block", "blockchain", "pow", "transaction", "validation", "base58", "bech32",
+                     "ed25519", "config", "datadir", "utils"):
+            self.assertRegex(lib, r"pub use [a-z_]+::\{[^}]*\b%s\b" % name, name)
+        self.assertIn("pub use rpc::auth as rpc_auth;", lib)
+
+    def test_the_executables_are_in_cmd(self):
+        manifest = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        paths = re.findall(r'^path = "(cmd/[^"]+)"', manifest, re.M)
+        self.assertEqual(sorted(paths), ["cmd/xepay-genesis.rs", "cmd/xepay-miner.rs",
+                                         "cmd/xepay.rs", "cmd/xepayd.rs"])
+        for p in paths:
+            self.assertTrue((ROOT / p).is_file(), p)
+
+
+if __name__ == "__main__":
+    unittest.main()

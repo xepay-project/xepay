@@ -49,7 +49,7 @@ Please run the checks above before you open a pull request.
 These areas decide whether nodes agree with each other. A mistake can split the network.
 
 1. **Genesis blocks and pinned genesis constants.** Do not change them in a normal pull request. A change to a genesis (fatal) parameter creates a new network. See `docs/GENESIS_AND_RULES.md`.
-2. **Consensus rules** (`src/consensus/`). A change of a rule parameter is a soft fork with an activation height. Follow `docs/SOFT_FORK_ANNOUNCEMENT.md` and update `docs/CONSENSUS.md` and `docs/GENESIS_AND_RULES.md` in the same pull request.
+2. **Consensus rules** (`consensus/`). A change of a rule parameter is a soft fork with an activation height. Follow `docs/SOFT_FORK_ANNOUNCEMENT.md` and update `docs/CONSENSUS.md` and `docs/GENESIS_AND_RULES.md` in the same pull request.
 3. **Cryptography** (`crypto/`, `core/`). Explain the change and its security reasoning in the pull request.
 4. **Wire formats** (P2P messages, block and transaction encoding). Document the change in `docs/P2P_NETWORK.md` or `docs/SPECIFICATION.md`.
 

@@ -26,27 +26,27 @@ categories = ["cryptography::cryptocurrencies", "network-programming"]
 
 [lib]
 name = "xepay"
-path = "src/lib.rs"
+path = "lib.rs"
 
 [[bin]]
 name = "xepay"
-path = "src/xepay.rs"
+path = "cmd/xepay.rs"
 
 [[bin]]
 name = "xepayd"
-path = "src/bin/xepayd.rs"
+path = "cmd/xepayd.rs"
 
 [[bin]]
 name = "xepay-miner"
-path = "src/bin/xepay-miner.rs"
+path = "cmd/xepay-miner.rs"
 
 [[bin]]
 name = "xepay-genesis"
-path = "src/bin/xepay-genesis.rs"
+path = "cmd/xepay-genesis.rs"
 
 [[test]]
 name = "integration"
-path = "src/tests/mod.rs"
+path = "tests/integration/mod.rs"
 
 [dependencies]
 sha3 = "0.10"
@@ -68,7 +68,7 @@ futures = "0.3"
 xepay-crypto = { path = "crypto" }
 
 # Address encoding: Base58Check and Bech32 are implemented from scratch in
-# src/base58.rs and src/bech32.rs (no external crates).
+# keys/base58.rs and keys/bech32.rs (no external crates).
 
 # Storage.
 rlp = "0.5"

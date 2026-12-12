@@ -177,7 +177,7 @@ fn code_lines(src: &str) -> Vec<&str> {
 #[test]
 fn genesis_code_never_reads_a_rule_parameter() {
     // The genesis module may not touch `rules::`.
-    let genesis_src = include_str!("../consensus/genesis.rs");
+    let genesis_src = include_str!("../../consensus/genesis.rs");
     for line in code_lines(genesis_src) {
         assert!(
             !line.contains("rules::"),
@@ -186,7 +186,7 @@ fn genesis_code_never_reads_a_rule_parameter() {
         );
     }
     // Neither may the genesis builders of block.rs (between the markers).
-    let block_src = include_str!("../block.rs");
+    let block_src = include_str!("../../chain/block.rs");
     let begin = block_src
         .find("// GENESIS-BEGIN")
         .expect("GENESIS-BEGIN marker");
@@ -218,7 +218,7 @@ fn genesis_code_never_reads_a_rule_parameter() {
         }
     }
     // The genesis commitment is defined in the genesis module only.
-    let mod_src = include_str!("../consensus/mod.rs");
+    let mod_src = include_str!("../../consensus/mod.rs");
     let marker = mod_src
         .find("pub fn genesis_coinbase_txid_for")
         .expect("txid function");
@@ -554,7 +554,7 @@ fn reward_era_length_is_a_rule_not_genesis() {
         rules::subsidy_halving_interval_at(0),
         spec::SUBSIDY_HALVING_INTERVAL
     );
-    let src = include_str!("../consensus/genesis.rs");
+    let src = include_str!("../../consensus/genesis.rs");
     for line in code_lines(src) {
         assert!(!line.contains("SUBSIDY_HALVING_INTERVAL"), "{}", line);
     }
@@ -570,7 +570,7 @@ fn reward_era_length_is_a_rule_not_genesis() {
 
 #[test]
 fn consensus_fingerprint_source_names_no_rule_parameter() {
-    let src = include_str!("../consensus/mod.rs");
+    let src = include_str!("../../consensus/mod.rs");
     let body = function_source(
         src,
         "pub fn consensus_fingerprint_for(network: Network) -> String {",
@@ -699,7 +699,7 @@ fn signature_parameters_are_part_of_the_genesis_and_the_fingerprint() {
         assert_eq!(p.bech32_hrp, xepay::blockchain::bech32_hrp_for(net));
     }
     // The fingerprint function itself reads every signature parameter.
-    let src = include_str!("../consensus/mod.rs");
+    let src = include_str!("../../consensus/mod.rs");
     let body = function_source(
         src,
         "pub fn consensus_fingerprint_for(network: Network) -> String {",

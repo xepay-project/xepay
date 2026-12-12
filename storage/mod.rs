@@ -5,7 +5,7 @@
 //! Storage layer for XEPAY.
 //!
 //! Legacy storage functions (blocks, mempool, state snapshot) live in this
-//! file as well; the submodules are in `src/storage/`.
+//! file (`storage/mod.rs`) next to the submodules.
 
 pub mod account;
 pub mod block_index;

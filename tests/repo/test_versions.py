@@ -31,13 +31,13 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(match.group(1), self.version, "Cargo.lock entry of %s" % name)
 
     def test_software_version_constant(self):
-        match = re.search(r'pub const VERSION: &str = "([^"]+)";', read("src/consensus/spec.rs"))
+        match = re.search(r'pub const VERSION: &str = "([^"]+)";', read("consensus/spec.rs"))
         self.assertIsNotNone(match)
         self.assertEqual(match.group(1), self.version)
 
     def test_p2p_user_agent(self):
         needle = "/xepay:%s/" % self.version
-        self.assertIn(needle, read("src/p2p/message.rs"))
+        self.assertIn(needle, read("p2p/message.rs"))
 
     def test_release_note_exists_for_this_version(self):
         path = "docs/release-history/release-v%s.md" % self.version

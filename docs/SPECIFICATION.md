@@ -2,8 +2,8 @@
 
 This document is the authoritative description of the protocol as implemented in
 this repository. Every number below is taken from the source code
-(`src/consensus/spec.rs`, `src/consensus/rules.rs`, `src/blockchain.rs`,
-`src/p2p/`, `crypto/src/`). If the code and this document disagree, the code
+(`consensus/spec.rs`, `consensus/rules.rs`, `chain/blockchain.rs`,
+`p2p/`, `crypto/src/`). If the code and this document disagree, the code
 is right and this document has a bug.
 
 ## 1. Identity
@@ -148,7 +148,7 @@ Rule parameters (`MAX_TX_PER_BLOCK`, `COINBASE_MATURITY`, `MAX_NOTE_LEN`, `MAX_M
 `MIN_MESSAGE_AMOUNT`, `BLOCK_VERSION`, `SUBSIDY_HALVING_INTERVAL`, `MAX_UNCLES_PER_BLOCK`,
 `MAX_UNCLE_DEPTH`, `DIFFICULTY_ADJUST_INTERVAL`, `POW_TARGET_SPACING_SECS`,
 `MAX_FUTURE_BLOCK_TIME_SECS`, ...) are the base rules from block 1. They change only through
-`RuleEra` entries (activation height) in `src/consensus/rules.rs`; the schedules are empty today.
+`RuleEra` entries (activation height) in `consensus/rules.rs`; the schedules are empty today.
 They never influence the genesis block.
 
 ## 9. Checkpoints

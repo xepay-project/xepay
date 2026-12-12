@@ -16,10 +16,10 @@ wallet that can recover its key index. Prepared for a Falcon-512 hard fork
 | `src/types.rs` | `AccountState`, `TxCore`, `TxWitness`, `Transaction`, address helpers |
 | `src/scheme.rs` | algorithm registry: strict verify, KDF, key derivation, signing |
 | `src/state.rs` | `State` and the atomic `Overlay` |
-| `src/consensus.rs` | `validate_and_apply_tx`, `validate_and_apply_block` |
+| `consensus.rs` | `validate_and_apply_tx`, `validate_and_apply_block` |
 | `src/block.rs` | `BlockHeader`, `Block`, Merkle roots, PoW check, test miner |
 | `src/mempool.rs` | `CommitTx`, `MempoolCommitPool` |
-| `src/wallet.rs` | `Wallet`, `sync_key_index`, `create_transaction` |
+| `wallet.rs` | `Wallet`, `sync_key_index`, `create_transaction` |
 | `src/tests.rs` | unit tests |
 
 ## Build and test

@@ -8,22 +8,22 @@ XEPAY CHAIN (coin symbol XEPC, smallest unit Aldian, ALD) is a Proof-of-Work blo
 
 - Account-based (not UTXO), Ed25519 signatures with automatic key rotation, SHA3-256 hashing.
 - Proof of work: Xephash (SHA3-256 based). Block time 15 seconds, difficulty retarget every 2,400 blocks.
-- Current version is `0.2.0` (`Cargo.toml` of the three crates, `Cargo.lock`, `VERSION` in `src/consensus/spec.rs`, `USER_AGENT` in `src/p2p/message.rs`). Change it only when the maintainer asks, and then change all of those places and add a file in `docs/release-history/`.
+- Current version is `0.2.0` (`Cargo.toml` of the three crates, `Cargo.lock`, `VERSION` in `consensus/spec.rs`, `USER_AGENT` in `p2p/message.rs`). Change it only when the maintainer asks, and then change all of those places and add a file in `docs/release-history/`.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/` | The `xepay` crate: node library, `xepay` command line tool (`src/xepay.rs`), RPC, wallet, P2P, storage, validation |
-| `src/bin/` | `xepayd` (node), `xepay-miner`, `xepay-genesis` |
-| `src/consensus/` | Network constants, rule schedule (soft-fork activation heights), pinned genesis |
-| `src/tests/` | Integration and regression tests |
+| `chain/`, `keys/`, `node/`, `rpc/`, `wallet/`, `storage/`, `p2p/` | One folder per domain (see `docs/ARCHITECTURE.md`, "Source layout"). `lib.rs` re-exports the old flat paths such as `xepay::block` |
+| `cmd/` | `xepay` (CLI), `xepayd` (node), `xepay-miner`, `xepay-genesis` |
+| `consensus/` | Network constants, rule schedule (soft-fork activation heights), pinned genesis |
+| `tests/integration/` | Integration and regression tests |
 | `crypto/` | `xepay-crypto`: hashing, Xephash, wallet encryption |
 | `core/` | `xepay-core`: stand-alone primitives with almost no dependencies |
 | `docs/` | Specification, consensus rules, security notes, wallet and RPC documentation |
 | `contrib/`, `assets/` | Helper scripts, config example, systemd unit, branding files |
 | `tests/repo/` | Python (standard library only) checks of the files in the root: versions, ports, Docker, systemd, packaging, documents, security regressions |
-| `test-vectors/` | Known-answer files (hashes, keys, addresses, networks, signed transactions) written by `generate.py` (pure Python, own Ed25519). `src/tests/vectors_test.rs` and `tests/repo/test_vectors.py` read them; `make vectors-check` tells if they are up to date |
+| `test-vectors/` | Known-answer files (hashes, keys, addresses, networks, signed transactions) written by `generate.py` (pure Python, own Ed25519). `tests/integration/vectors_test.rs` and `tests/repo/test_vectors.py` read them; `make vectors-check` tells if they are up to date |
 | `scripts/` | `bump-version.py` (change the version in every place), `release.sh` (reproducible release archives and `.sha256` files) |
 | `clients/python/` | `xepay_rpc.py`, an RPC client for scripts (standard library only), with examples |
 | `man/`, `contrib/completions/` | Manual pages and bash, zsh and fish completions. A new `xepay` command or option must be added here too; `tests/repo/test_man.py` compares them with the source |
@@ -67,12 +67,12 @@ Tests that share global state use `serial_test`. Under `cargo nextest` they run 
 
 ## Where to look first
 
-- Block and transaction validation: `src/validation.rs`
-- Applying blocks to the state (money conservation check): `src/blockchain.rs` (`connect_block`), `src/storage/state.rs`
-- Rule schedule and constants: `src/consensus/`
-- P2P message parsing and sync: `src/p2p/`
-- RPC methods: `src/rpc.rs`
-- Wallet and encryption: `src/wallet.rs`, `crypto/src/encryption.rs`
+- Block and transaction validation: `chain/validation.rs`
+- Applying blocks to the state (money conservation check): `chain/blockchain.rs` (`connect_block`), `storage/state.rs`
+- Rule schedule and constants: `consensus/`
+- P2P message parsing and sync: `p2p/`
+- RPC methods: `rpc/mod.rs`
+- Wallet and encryption: `wallet/mod.rs`, `crypto/src/encryption.rs`
 - Security notes and past audits: `docs/SECURITY.md`, `docs/SECURITY_AUDIT.md`, and the root `SECURITY.md` for reporting
 
 ## Delivery

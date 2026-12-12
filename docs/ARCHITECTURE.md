@@ -3,30 +3,54 @@
 XEPAY CHAIN is a Layer-1 payment network written in Rust: an account-based ledger,
 SHA3-256 hashing, Ed25519 signatures with auto key-rotation and Xephash proof of work.
 
+## Source layout
+
+The repository root has one folder per domain:
+
+```
+chain/        block, blockchain (chain state), transaction, validation, pow (proof of work check)
+consensus/    spec (network constants), rules (rule schedule), genesis, pow
+keys/         ed25519 (keys, signing, addresses), base58, bech32
+node/         config (config file), datadir, utils
+p2p/          peer-to-peer network (framing, messages, handshake, sync, peers)
+rpc/          JSON-RPC server (mod.rs) and its login (auth.rs)
+storage/      block files, state database, trie, undo data, reorganization journal
+wallet/       wallet file and key management
+cmd/          xepay (CLI), xepayd (node), xepay-miner, xepay-genesis
+lib.rs        module list; re-exports the flat paths (xepay::block, xepay::rpc_auth, ...)
+tests/        integration/ (Rust tests, one binary) and repo/ (Python checks of the repository)
+crypto/       the crate xepay-crypto (SHA3, Xephash, AES-GCM, PBKDF2)
+core/         the crate xepay-core
+docs/ man/ scripts/ packaging/ docker/ clients/ contrib/ test-vectors/ fuzz/ benches/ assets/
+```
+
+`keys/` holds the node's own key and address code; the separate crate in `crypto/` holds the hash,
+proof of work and encryption primitives.
+
 ## Components
 
-1. **Consensus (`src/consensus/`, `src/validation.rs`, `src/blockchain.rs`)**
+1. **Consensus (`consensus/`, `chain/validation.rs`, `chain/blockchain.rs`)**
    Parameters (`spec.rs`), rules and activation heights (`rules.rs`), genesis, proof of work
    and every validation rule (`validation.rs`, error codes `E0xx`). `blockchain.rs` holds the
    chain, the mempool, the fee market, difficulty, block connection and the checkpoints.
 
-2. **Cryptography (`crypto/`, `src/ed25519/`)**
+2. **Cryptography (`crypto/`, `keys/ed25519/`)**
    - `crypto/src/sha3.rs`: SHA3-256 (streaming and one-shot).
    - `crypto/src/xephash.rs`: the Xephash proof of work (cache, dataset, light and full mode).
    - `crypto/src/encryption.rs`: AES-256-GCM and PBKDF2 for the wallet.
-   - `src/ed25519/`: Ed25519 keys, key chain, signing, strict verification and address / auth-hash derivation (Base58Check and Bech32).
+   - `keys/ed25519/`: Ed25519 keys, key chain, signing, strict verification and address / auth-hash derivation (Base58Check and Bech32).
 
-3. **Storage (`src/storage.rs`, `src/storage/`)**
+3. **Storage (`storage/mod.rs`, `storage/`)**
    - `state.rs`: the account state in LevelDB with an in-memory block batch, one atomic synced commit per block, undo data for reorgs (last 1,000 blocks) and the state root. The public key registry code is present but disabled.
    - `trie.rs`: the Merkle Patricia Trie with cached subtree hashes.
    - `block_store.rs`, `block_index.rs`: block files (Bincode, 128 MiB each) and the block index.
    - `reorg_journal.rs`: the journal of a reorganization (`chainstate/reorg.journal`), written before the chain is changed and used at the next start to finish or undo an interrupted reorganization.
    - `storage.rs`: loading the chain, crash recovery (`recover_state`), reindex, checkpoint verification.
 
-4. **P2P (`src/p2p/`)**
+4. **P2P (`p2p/`)**
    TCP, custom framing, handshake, headers-first sync, side-chain pool and reorganization (`sync.rs`), peer management, anchors, ban manager. One task serves all connections with non-blocking reads and writes (`network.rs`).
 
-5. **RPC and CLI (`src/rpc.rs`, `src/rpc_auth.rs`, `src/xepay.rs`)**
+5. **RPC and CLI (`rpc/mod.rs`, `rpc/auth.rs`, `cmd/xepay.rs`)**
    JSON over HTTP (`POST /` with `{"method", "params"}`) with cookie or Basic authentication on the loopback interface only, and the `xepay` command line client.
 
 6. **Core crate (`core/`)**: `xepay-core`, a stand-alone Ed25519 account and consensus core prepared for a Falcon-512 upgrade. The node does not depend on it yet (see `core/README.md`).

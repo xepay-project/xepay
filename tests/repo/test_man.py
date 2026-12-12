@@ -34,13 +34,13 @@ COMPLETIONS = [
     "contrib/completions/fish/xepayd.fish",
 ]
 
-# Commands that exist in the match of src/xepay.rs but are not real yet.
+# Commands that exist in the match of cmd/xepay.rs but are not real yet.
 NOT_IMPLEMENTED = {"connect"}
 
 
 def cli_commands():
-    """The command names of the `match args[1]` in src/xepay.rs."""
-    src = read("src/xepay.rs")
+    """The command names of the `match args[1]` in cmd/xepay.rs."""
+    src = read("cmd/xepay.rs")
     body = src[src.index("fn main"):]
     body = body[: body.index("fn print_help")] if "fn print_help" in body else body
     names = set()
@@ -50,8 +50,8 @@ def cli_commands():
 
 
 def config_keys():
-    """The keys of `apply_key` in src/config.rs."""
-    src = read("src/config.rs")
+    """The keys of `apply_key` in node/config.rs."""
+    src = read("node/config.rs")
     start = src.index("pub fn apply_key")
     end = src.index("_ => {}", start)
     return set(re.findall(r'^            "([a-z]+)" =>', src[start:end], re.M))
@@ -59,7 +59,7 @@ def config_keys():
 
 def xepayd_options():
     """Option names printed by the help text of xepayd (without the leading dash)."""
-    src = read("src/bin/xepayd.rs")
+    src = read("cmd/xepayd.rs")
     help_text = src[src.index('println!("Usage: xepayd'):]
     help_text = help_text[: help_text.index("return;")]
     return set(re.findall(r'println!\(\s*"  -([a-z?]+)', help_text))
@@ -281,7 +281,7 @@ class ManPageContent(unittest.TestCase):
         self.assertIn("protocolversion", text)
 
     def test_default_ports_in_pages_match_the_code(self):
-        spec = read("src/consensus/spec.rs")
+        spec = read("consensus/spec.rs")
         ports = set()
         for rel in ("man/xepayd.1", "man/xepay.conf.5", "man/xepay.1"):
             for line in man_text(rel).splitlines():
@@ -300,14 +300,14 @@ class ManPageContent(unittest.TestCase):
         # call_and_print never sets an exit code: the page must say so
         text = man_text("man/xepay.1")
         self.assertIn("The exit status is 0 also when the node answers with an error", text)
-        rpc = read("src/rpc.rs")
+        rpc = read("rpc/mod.rs")
         body = rpc[rpc.index("pub fn call_and_print"):]
         body = body[: body.index("\n}\n")]
         self.assertNotIn("process::exit", body)
 
     def test_datadir_paths_match_the_code(self):
         text = man_text("man/xepay.1")
-        datadir = read("src/datadir.rs")
+        datadir = read("node/datadir.rs")
         self.assertIn("Library/Application Support/Xepay", text)
         self.assertIn("Library", datadir)
         self.assertIn("%APPDATA%", text)
@@ -315,7 +315,7 @@ class ManPageContent(unittest.TestCase):
 
     def test_environment_variables_exist_in_the_code(self):
         sources = "".join(read(p) for p in (
-            "src/datadir.rs", "src/storage.rs", "src/consensus/spec.rs", "src/bin/xepay-miner.rs"))
+            "node/datadir.rs", "storage/mod.rs", "consensus/spec.rs", "cmd/xepay-miner.rs"))
         for rel in MAN_PAGES:
             for var in re.findall(r"\\fB(X[A-Z_]+)\\fR|^\.B (X[A-Z_]+)$", man_text(rel), re.M):
                 name = var[0] or var[1]
@@ -323,7 +323,7 @@ class ManPageContent(unittest.TestCase):
                     self.assertIn(name, sources)
 
     def test_miner_page_describes_the_real_behavior(self):
-        miner = read("src/bin/xepay-miner.rs")
+        miner = read("cmd/xepay-miner.rs")
         self.assertIn("XEPC_MINE_FOR", miner)
         text = man_text("man/xepay-miner.1")
         self.assertIn("XEPC_MINE_FOR", text)
@@ -332,7 +332,7 @@ class ManPageContent(unittest.TestCase):
         self.assertIn("no command line options", text)
 
     def test_genesis_options(self):
-        src = read("src/bin/xepay-genesis.rs")
+        src = read("cmd/xepay-genesis.rs")
         text = man_text("man/xepay-genesis.1")
         for opt in re.findall(r'"-([a-z]+)"', src):
             with self.subTest(option=opt):
@@ -386,7 +386,7 @@ class Completions(unittest.TestCase):
                     self.assertRegex(text, r"-o %s\b|-%s\b|-%s\[" % (flag, flag, flag))
 
     def test_options_exist_in_the_code(self):
-        cli = read("src/config.rs") + read("src/datadir.rs") + read("src/bin/xepayd.rs")
+        cli = read("node/config.rs") + read("node/datadir.rs") + read("cmd/xepayd.rs")
         for rel in COMPLETIONS:
             for opt in set(re.findall(r"-(?:o )?([a-z]+)=", read(rel))):
                 with self.subTest(rel=rel, option=opt):

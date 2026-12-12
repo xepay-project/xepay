@@ -19,14 +19,14 @@ POLICY_SCOPE_FILES = {"README.md", "SECURITY.md", "AGENTS.md", "CONTRIBUTING.md"
 
 class WalletRegressionTests(unittest.TestCase):
     def test_passphrase_field_is_never_serialized(self):
-        source = read("src/wallet.rs")
+        source = read("wallet/mod.rs")
         match = re.search(r"((?:\s*#\[[^\]]*\]\s*|\s*///[^\n]*\n)*)\s*pub cached_password: Option<String>", source)
         self.assertIsNotNone(match, "cached_password field not found")
         self.assertIn("#[serde(skip)]", match.group(0),
                       "cached_password must be #[serde(skip)]: it used to be written to wallet.dat")
 
     def test_wallet_uses_the_strict_key_derivation(self):
-        source = read("src/wallet.rs")
+        source = read("wallet/mod.rs")
         self.assertNotIn("encryption::derive_key(", source)
         self.assertIn("encryption::try_derive_key(", source)
 
@@ -36,18 +36,18 @@ class WalletRegressionTests(unittest.TestCase):
         self.assertIn("pub const MIN_SALT_LEN: usize = 16;", source)
 
     def test_regression_tests_exist(self):
-        tests = read("src/tests/security_hardening_test.rs")
+        tests = read("tests/integration/security_hardening_test.rs")
         for name in ("wallet_file_never_contains_the_passphrase",
                      "wallet_file_of_an_older_version_is_cleaned_on_save",
                      "key_derivation_rejects_a_broken_salt"):
             self.assertIn("fn %s" % name, tests)
 
     def test_wallet_rpc_commands_are_wired(self):
-        rpc = read("src/rpc.rs")
+        rpc = read("rpc/mod.rs")
         for command in ("walletpassphrase", "walletlock", "encryptwallet"):
             self.assertIn('"%s" =>' % command, rpc)
         self.assertIn("MAX_UNLOCK_SECS", rpc)
-        cli = read("src/xepay.rs")
+        cli = read("cmd/xepay.rs")
         self.assertIn('"walletlock"', cli)
 
 
@@ -81,7 +81,7 @@ class DatadirDocsTests(unittest.TestCase):
             self.assertIn("%APPDATA%", text, path)
 
     def test_code_and_documents_agree_on_the_unix_names(self):
-        spec = read("src/consensus/spec.rs")
+        spec = read("consensus/spec.rs")
         for name in (".xepay", ".xepay-testnet", ".xepay-regtest"):
             self.assertIn('"%s"' % name, spec)
             self.assertIn("~/%s" % name, read("docs/GETTING_STARTED.md"))
@@ -119,6 +119,8 @@ class PolicyDocumentTests(unittest.TestCase):
             name = rel(path)
             if name == "tests/repo/test_security.py":
                 continue  # this file holds the list of forbidden words
+            if name.startswith("tests/integration/"):
+                continue  # Rust tests: test names may mention the reference node by name
             if not (name in POLICY_SCOPE_FILES or name.startswith(POLICY_SCOPE_PREFIXES)):
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -136,14 +138,14 @@ class SourceGuardTests(unittest.TestCase):
     """Static guards for bugs that were found by reading (nothing is compiled here)."""
 
     def test_backupwallet_never_truncates_or_overwrites(self):
-        rpc = read("src/rpc.rs")
+        rpc = read("rpc/mod.rs")
         body = rpc[rpc.index("fn m_backupwallet"):]
         body = body[: body.index("\nfn ")]
         self.assertIn("create_new(true)", body)
         self.assertNotIn("fs::copy", body, "fs::copy truncates the destination (it could be wallet.dat)")
 
     def test_p2p_loop_never_waits_for_one_peer(self):
-        net = read("src/p2p/network.rs")
+        net = read("p2p/network.rs")
         # a peer that never reads must not freeze the single task that serves all peers
         body = net[net.index("async fn flush_write"):]
         body = body[: body.index("async fn drain_read_buffer")]
@@ -158,28 +160,28 @@ class SourceGuardTests(unittest.TestCase):
 
     def test_rpc_panic_stops_the_node(self):
         # a panic in the RPC thread must not leave a half-dead node (P2P up, RPC gone)
-        d = read("src/bin/xepayd.rs")
+        d = read("cmd/xepayd.rs")
         i = d.index("spawn_blocking(move ||")
         block = d[i:i + 700]
         self.assertIn("catch_unwind", block)
         self.assertIn("process::exit(1)", block)
 
     def test_the_node_never_expects_on_rpc_or_network_data(self):
-        rpc = read("src/rpc.rs")
+        rpc = read("rpc/mod.rs")
         i = rpc.index("try_add_new_address")
         self.assertNotIn(".expect(", rpc[i - 600:i + 1200], "key generation can fail: answer with an error")
         self.assertNotIn("KeyPair::generate().expect", rpc)
         self.assertIn("try_add_new_address", rpc)
         self.assertNotIn("peer_registry.lock().unwrap()", rpc)
-        self.assertNotIn("peer_registry.lock().unwrap()", read("src/p2p/network.rs"))
+        self.assertNotIn("peer_registry.lock().unwrap()", read("p2p/network.rs"))
 
     def test_headers_replies_carry_no_bodies(self):
-        net = read("src/p2p/network.rs")
+        net = read("p2p/network.rs")
         body = net[net.index("fn build_headers_response"):]
         body = body[: body.index("\npub fn spawn(")]
         self.assertIn("header_only()", body)
         self.assertNotIn("transactions.clear()", body, "clearing only the transactions keeps the uncles")
-        blk = read("src/block.rs")
+        blk = read("chain/block.rs")
         f = blk[blk.index("pub fn header_only"):]
         f = f[: f.index("\n    }\n")]
         self.assertNotIn(".clone();", f.split("Block {")[0], "do not clone the whole block first")
@@ -187,14 +189,14 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIn("transactions: Vec::new()", f)
 
     def test_remembered_hashes_are_bounded(self):
-        inv = read("src/p2p/inv.rs")
+        inv = read("p2p/inv.rs")
         self.assertIn("MAX_KNOWN_BLOCKS", inv)
         self.assertIn("MAX_KNOWN_TXS", inv)
         self.assertNotIn("known_blocks: HashSet", inv)
         self.assertNotIn("known_txs: HashSet", inv)
 
     def test_inv_getdata_notfound_are_capped_and_use_the_hash_index(self):
-        net = read("src/p2p/network.rs")
+        net = read("p2p/network.rs")
         self.assertIn("const MAX_ITEMS_PER_INV_MESSAGE", net)
         for name in ("Message::Inv(items) =>", "Message::GetData(items) =>", "Message::NotFound(items) =>"):
             i = net.index(name)
@@ -208,14 +210,14 @@ class SourceGuardTests(unittest.TestCase):
         k = handler.index("Message::NotFound")
         self.assertNotIn("self.inv.add_", handler[k:])
         self.assertIn("is_in_flight", handler[k:])
-        for path in ("src/p2p/network.rs", "src/p2p/sync.rs"):
+        for path in ("p2p/network.rs", "p2p/sync.rs"):
             src = read(path)
             self.assertNotIn("chain.chain.iter().any(|b| b.hash", src, path)
             self.assertNotIn("chain.chain.iter().find(|b| b.hash", src, path)
             self.assertNotIn("chain.chain.iter().find(|b| &b.hash", src, path)
 
     def test_read_buffer_is_cut_once_per_batch_and_the_handshake_gates_messages(self):
-        net = read("src/p2p/network.rs")
+        net = read("p2p/network.rs")
         d = net[net.index("async fn drain_read_buffer"):]
         d = d[: d.index("async fn handle_message")]
         self.assertEqual(d.count(".drain("), 1, "one drain per batch, not one per frame (quadratic)")
@@ -228,7 +230,7 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIn("addr_sent", g[:400])
 
     def test_known_headers_are_not_validated_again(self):
-        net = read("src/p2p/network.rs")
+        net = read("p2p/network.rs")
         f = net[net.index("async fn handle_headers"):]
         f = f[: f.index("async fn handle_block")]
         self.assertIn("header_tree.get(&h.hash)", f)
@@ -236,13 +238,13 @@ class SourceGuardTests(unittest.TestCase):
         self.assertNotIn(".iter()\n                .find(", f, "the parent is found by height, not by a scan")
 
     def test_orphan_release_does_not_copy_the_chain(self):
-        sync = read("src/p2p/sync.rs")
+        sync = read("p2p/sync.rs")
         self.assertNotIn("chain.chain.iter().map(|b| b.hash.clone())", sync)
         self.assertNotIn("chain.chain.iter().find", sync)
 
     def test_the_hash_index_is_part_of_both_blockchain_constructors(self):
-        self.assertIn("hash_index:", read("src/blockchain.rs"))
-        self.assertIn("hash_index:", read("src/storage.rs"))
+        self.assertIn("hash_index:", read("chain/blockchain.rs"))
+        self.assertIn("hash_index:", read("storage/mod.rs"))
 
     def test_dependency_pairs_that_must_match(self):
         crypto = read("crypto/Cargo.toml")
