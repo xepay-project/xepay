@@ -65,5 +65,9 @@ fn the_error_names_the_parameter() {
     let error = optional_u64_param(Some(&json!("abc")), "end height").unwrap_err();
     assert!(error.contains("end height"), "{}", error);
     let error = optional_u64_param(Some(&json!("18446744073709551616")), "fee").unwrap_err();
-    assert!(error.contains("fee") && error.contains("too large"), "{}", error);
+    assert!(
+        error.contains("fee") && error.contains("too large"),
+        "{}",
+        error
+    );
 }

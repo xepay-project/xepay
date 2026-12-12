@@ -530,8 +530,15 @@ impl SyncState {
         // returned as "ready", `drain_orphans` could not find the parent,
         // put the child back, and the next pass returned it again, forever.
         // The node spun at 100% CPU while it held the chain write lock.
-        let mut known: std::collections::HashSet<String> =
-            chain.chain.iter().map(|b| b.hash.clone()).collect();
+        //
+        // Nothing to release (the normal case) costs nothing. The active chain
+        // is asked through its hash index; it used to be copied into a set of
+        // strings on every call, after every connected block.
+        if self.orphan_pool.is_empty() {
+            self.orphan_order.clear(); // only stale names can be left in it
+            return Vec::new();
+        }
+        let mut known: std::collections::HashSet<String> = std::collections::HashSet::new();
         for hash in self.side_chain_pool.keys() {
             known.insert(hash.clone());
         }
@@ -546,7 +553,9 @@ impl SyncState {
                     Some(e) => e,
                     None => continue,
                 };
-                if known.contains(&entry.block.previous_hash) {
+                if known.contains(&entry.block.previous_hash)
+                    || chain.has_block_hash(&entry.block.previous_hash)
+                {
                     // From now on this orphan is a known parent too, so its own
                     // children are released in the next pass.
                     known.insert(hash.clone());
@@ -604,8 +613,7 @@ impl SyncState {
             return Err(format!("node halted, chain state is inconsistent: {}", f));
         }
         // Duplicate check.
-        if chain.has_block_hash(&block.hash)
-            || sync_state.side_chain_pool.contains_key(&block.hash)
+        if chain.has_block_hash(&block.hash) || sync_state.side_chain_pool.contains_key(&block.hash)
         {
             return Ok(BlockOutcome::Duplicate);
         }
@@ -651,11 +659,7 @@ impl SyncState {
 
         // Path 2: the block does not extend the active tip. Find its
         // parent in the active chain or in the side chain pool.
-        let parent_active = chain
-            .chain
-            .iter()
-            .find(|b| b.hash == block.previous_hash)
-            .cloned();
+        let parent_active = chain.block_by_hash(&block.previous_hash).cloned();
         let parent_side = sync_state
             .side_chain_pool
             .get(&block.previous_hash)
@@ -1450,9 +1454,7 @@ fn drain_orphans(chain: &mut Blockchain, sync_state: &mut SyncState) {
         }
         for (hash, orphan) in ready {
             let parent = chain
-                .chain
-                .iter()
-                .find(|b| b.hash == orphan.block.previous_hash)
+                .block_by_hash(&orphan.block.previous_hash)
                 .cloned()
                 .or_else(|| {
                     sync_state

@@ -214,6 +214,32 @@ class SourceGuardTests(unittest.TestCase):
             self.assertNotIn("chain.chain.iter().find(|b| b.hash", src, path)
             self.assertNotIn("chain.chain.iter().find(|b| &b.hash", src, path)
 
+    def test_read_buffer_is_cut_once_per_batch_and_the_handshake_gates_messages(self):
+        net = read("src/p2p/network.rs")
+        d = net[net.index("async fn drain_read_buffer"):]
+        d = d[: d.index("async fn handle_message")]
+        self.assertEqual(d.count(".drain("), 1, "one drain per batch, not one per frame (quadratic)")
+        self.assertNotIn("drain(..consumed)", d)
+        h = net[net.index("async fn handle_message"):]
+        gate = h.index("before the handshake")
+        self.assertLess(gate, h.index("Message::deserialize(cmd"), "drop before decoding")
+        self.assertIn("is_connected()", h[:gate + 600])
+        g = h[h.index("Message::GetAddr =>"):]
+        self.assertIn("addr_sent", g[:400])
+
+    def test_known_headers_are_not_validated_again(self):
+        net = read("src/p2p/network.rs")
+        f = net[net.index("async fn handle_headers"):]
+        f = f[: f.index("async fn handle_block")]
+        self.assertIn("header_tree.get(&h.hash)", f)
+        self.assertIn("block_by_hash(&h.hash)", f)
+        self.assertNotIn(".iter()\n                .find(", f, "the parent is found by height, not by a scan")
+
+    def test_orphan_release_does_not_copy_the_chain(self):
+        sync = read("src/p2p/sync.rs")
+        self.assertNotIn("chain.chain.iter().map(|b| b.hash.clone())", sync)
+        self.assertNotIn("chain.chain.iter().find", sync)
+
     def test_the_hash_index_is_part_of_both_blockchain_constructors(self):
         self.assertIn("hash_index:", read("src/blockchain.rs"))
         self.assertIn("hash_index:", read("src/storage.rs"))

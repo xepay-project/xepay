@@ -189,6 +189,8 @@ struct Connection {
     tx_count: u32,
     inv_count: u32,
     headers_count: u32,
+    /// `getaddr` is answered once per connection (see the handler).
+    addr_sent: bool,
     last_reset: Instant,
     /// Last time the queued data shrank (or the queue was empty). A peer that never reads
     /// is dropped when this is older than `WRITE_STALL_TIMEOUT`.
@@ -989,6 +991,7 @@ impl Network {
                         tx_count: 0,
                         inv_count: 0,
                         headers_count: 0,
+                        addr_sent: false,
                         last_reset: Instant::now(),
                         last_write_progress: Instant::now(),
                     },
@@ -1045,6 +1048,7 @@ impl Network {
                 tx_count: 0,
                 inv_count: 0,
                 headers_count: 0,
+                addr_sent: false,
                 last_reset: Instant::now(),
                 last_write_progress: Instant::now(),
             },
@@ -1219,84 +1223,114 @@ impl Network {
         if conn.write_buf.is_empty() {
             conn.last_write_progress = Instant::now();
         }
-        let stalled = !conn.write_buf.is_empty()
-            && conn.last_write_progress.elapsed() > WRITE_STALL_TIMEOUT;
+        let stalled =
+            !conn.write_buf.is_empty() && conn.last_write_progress.elapsed() > WRITE_STALL_TIMEOUT;
         if let Some(e) = failure {
             eprintln!("[p2p] write failed to {}: {}", conn.addr, e);
             self.disconnect(id, "write error").await;
         } else if stalled {
-            eprintln!("[p2p] peer {} does not read its data, disconnecting", conn.addr);
+            eprintln!(
+                "[p2p] peer {} does not read its data, disconnecting",
+                conn.addr
+            );
             self.disconnect(id, "peer does not read").await;
         }
     }
 
     async fn drain_read_buffer(&mut self, id: u64) {
-        loop {
-            let parsed = {
-                let conn = match self.connections.get_mut(&id) {
-                    Some(c) => c,
-                    None => return,
-                };
-                if conn.read_buf.is_empty() {
-                    return;
-                }
+        // All complete frames are cut out of the buffer first and removed with
+        // ONE `drain`. Removing each frame at once moved the rest of the
+        // buffer (up to 4 MiB) for every message, so a peer that sent a burst
+        // of tiny messages (a `ping` is 32 bytes) made the cost grow with the
+        // square of the burst and froze the task that serves all peers.
+        let mut frames: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut framing_error: Option<String> = None;
+        {
+            let conn = match self.connections.get_mut(&id) {
+                Some(c) => c,
+                None => return,
+            };
+            let expected_magic = crate::consensus::spec::current_network().magic();
+            let mut offset = 0usize;
+            loop {
+                let rest = &conn.read_buf[offset..];
                 // FIX (sync stall): do not try to parse a frame that has not
                 // fully arrived. `read_message` copies the whole partial
                 // payload on every attempt, which made receiving a large
                 // message quadratic in its size.
-                if conn.read_buf.len() < HEADER_LEN {
-                    return;
+                if rest.len() < HEADER_LEN {
+                    break;
                 }
-                let declared_len = u32::from_le_bytes([
-                    conn.read_buf[16],
-                    conn.read_buf[17],
-                    conn.read_buf[18],
-                    conn.read_buf[19],
-                ]) as usize;
+                let declared_len =
+                    u32::from_le_bytes([rest[16], rest[17], rest[18], rest[19]]) as usize;
                 // A wrong network magic is left to `read_message`, which rejects it
                 // right away. Otherwise a garbage stream could make us wait for
                 // up to MAX_PAYLOAD_LEN bytes before it is noticed.
-                let expected_magic = crate::consensus::spec::current_network().magic();
-                let magic_ok = conn.read_buf[0..4] == expected_magic;
+                let magic_ok = rest[0..4] == expected_magic;
                 // An oversized length is left to `read_message`, which rejects it.
                 // The limit of the command in the header is applied the same way:
                 // a frame that is too large for its command is not waited for,
                 // `read_message` refuses it at once.
                 let command_limit = crate::p2p::framing::max_payload_for(
-                    &crate::p2p::framing::command_of_header(&conn.read_buf[..HEADER_LEN]),
+                    &crate::p2p::framing::command_of_header(&rest[..HEADER_LEN]),
                 );
                 if magic_ok
                     && declared_len <= MAX_PAYLOAD_LEN
                     && declared_len <= command_limit
-                    && conn.read_buf.len() < HEADER_LEN + declared_len
+                    && rest.len() < HEADER_LEN + declared_len
                 {
-                    return;
+                    break;
                 }
-                let mut cursor = std::io::Cursor::new(&conn.read_buf);
+                let mut cursor = std::io::Cursor::new(rest);
                 match read_message(&mut cursor) {
                     Ok((cmd, payload)) => {
-                        let consumed = cursor.position() as usize;
-                        conn.read_buf.drain(..consumed);
-                        Some((cmd, payload))
+                        offset += cursor.position() as usize;
+                        frames.push((cmd, payload));
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return,
+                    Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
                     Err(e) => {
-                        eprintln!("[p2p] framing error from {}: {}", conn.addr, e);
-                        self.disconnect(id, "framing error").await;
-                        return;
+                        framing_error =
+                            Some(format!("[p2p] framing error from {}: {}", conn.addr, e));
+                        break;
                     }
                 }
-            };
+            }
+            conn.read_buf.drain(..offset);
+        }
 
-            if let Some((cmd, payload)) = parsed {
-                self.handle_message(id, &cmd, &payload).await;
-            } else {
+        for (cmd, payload) in frames {
+            // An earlier message of this batch may have ended the connection.
+            if !self.connections.contains_key(&id) {
                 return;
+            }
+            self.handle_message(id, &cmd, &payload).await;
+        }
+        if let Some(text) = framing_error {
+            if self.connections.contains_key(&id) {
+                eprintln!("{}", text);
+                self.disconnect(id, "framing error").await;
             }
         }
     }
 
     async fn handle_message(&mut self, id: u64, cmd: &str, payload: &[u8]) {
+        // Before the handshake is complete only `version` and `verack` are
+        // answered. Everything else is dropped BEFORE it is decoded: the
+        // decoder parses up to 32 MiB of JSON, and a connection that has not
+        // said hello must not be able to make the node do that. (A peer that
+        // never finishes the handshake is closed after the handshake timeout.)
+        let established = self
+            .peer_manager
+            .get(id)
+            .map(|p| p.is_connected())
+            .unwrap_or(false);
+        if !established && cmd != "version" && cmd != "verack" {
+            if orphan_debug_enabled() {
+                println!("[p2p] '{}' from {} before the handshake: ignored", cmd, id);
+            }
+            return;
+        }
+
         let msg = match Message::deserialize(cmd, payload) {
             Ok(m) => m,
             Err(e) => {
@@ -1386,6 +1420,12 @@ impl Network {
                 }
             }
             Message::GetAddr => {
+                // Answered once per connection: every answer lists all
+                // connected peers, and a peer could ask thousands of times.
+                match self.connections.get_mut(&id) {
+                    Some(c) if !c.addr_sent => c.addr_sent = true,
+                    _ => return,
+                }
                 let addrs = self.peer_manager.connected_addrs();
                 let net_addrs: Vec<_> = addrs
                     .into_iter()
@@ -1533,8 +1573,7 @@ impl Network {
                     // is shared by all peers, so a peer that said "not found"
                     // for a real block or transaction would hide it from the
                     // announcements of every other peer.
-                    if inv.inv_type == InvType::Block
-                        && self.sync_state.is_in_flight(id, &inv.hash)
+                    if inv.inv_type == InvType::Block && self.sync_state.is_in_flight(id, &inv.hash)
                     {
                         self.sync_state.remove_in_flight(id, &inv.hash);
                     }
@@ -1667,12 +1706,13 @@ impl Network {
         let parent: Option<Block> = {
             let first = &headers[0];
             let chain = self.chain.read().await;
-            chain
-                .chain
-                .iter()
-                .find(|b| {
-                    b.index.checked_add(1) == Some(first.index) && b.hash == first.previous_hash
-                })
+            // The parent sits at the height just below the header (O(1), not
+            // a scan of the chain).
+            first
+                .index
+                .checked_sub(1)
+                .and_then(|h| chain.chain.get(h as usize))
+                .filter(|b| b.hash == first.previous_hash)
                 .cloned()
                 .or_else(|| {
                     self.header_tree
@@ -1700,13 +1740,48 @@ impl Network {
         // work, timestamp, chainwork). A bad header is misbehavior and
         // never enters the header chain, so a peer cannot inflate our
         // best-known height with fake headers.
-        for h in &headers {
-            if let Err(e) = validation::validate_header_only(&prev, h) {
-                self.punish(id, 50, &format!("invalid header at {}: {}", h.index, e))
-                    .await;
-                return;
+        //
+        // A header that we already hold (on our chain or in the header tree)
+        // is not checked again: the proof of work of a header costs about a
+        // millisecond, and a peer could otherwise send the same 2,000 valid
+        // headers again and again and keep the single network task busy. The
+        // STORED copy becomes the parent of the next header, never the copy
+        // that was sent, so a header that only claims a known hash cannot
+        // change what the following headers are checked against.
+        let invalid: Option<(u64, String)> = {
+            let chain_handle = self.chain.clone();
+            let chain = chain_handle.read().await;
+            let mut found = None;
+            for h in &headers {
+                let stored = chain
+                    .block_by_hash(&h.hash)
+                    .map(|b| b.header_only())
+                    .or_else(|| self.header_tree.get(&h.hash).cloned())
+                    .filter(|b| {
+                        b.index == h.index
+                            && b.previous_hash == h.previous_hash
+                            && b.nonce == h.nonce
+                            && b.chainwork == h.chainwork
+                            && b.timestamp == h.timestamp
+                    });
+                if let Some(known) = stored {
+                    if known.previous_hash == prev.hash {
+                        prev = known;
+                        continue;
+                    }
+                }
+                if let Err(e) = validation::validate_header_only(&prev, h) {
+                    found = Some((h.index, e.to_string()));
+                    break;
+                }
+                prev = h.clone();
             }
-            prev = h.clone();
+            found
+        };
+        if let Some((index, why)) = invalid {
+            self.punish(id, 50, &format!("invalid header at {}: {}", index, why))
+                .await;
+            return;
         }
 
         // Below the activation height the header hash cannot be verified
@@ -1915,7 +1990,9 @@ impl Network {
                 }
             }
             Ok(BlockOutcome::Duplicate) => {
-                // Already known. Nothing to do.
+                // Already known. Forget that it was marked as received, or
+                // the hash would stay in that set for good.
+                self.sync_state.connected_block(&hash);
             }
             Ok(BlockOutcome::Invalid { code, message }) => {
                 // The block failed validation. Some failures indicate a
@@ -1935,6 +2012,9 @@ impl Network {
                     self.inv.add_block(&hash);
                     self.sync_state.connected_block(&hash);
                 } else {
+                    // A rejected block is never kept as "received" (the set
+                    // would grow with every bad block a peer sends).
+                    self.sync_state.connected_block(&hash);
                     self.punish(id, 50, &format!("block rejected: [{}] {}", code, message))
                         .await;
                 }
@@ -1943,6 +2023,7 @@ impl Network {
                 // An internal error (not a validation failure) is also
                 // treated as misbehavior because it means the block could
                 // not be processed at all.
+                self.sync_state.connected_block(&hash);
                 self.punish(id, 50, &format!("block rejected: {}", e)).await;
             }
         }

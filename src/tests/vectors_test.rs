@@ -107,10 +107,18 @@ fn key_derivation_matches_the_vectors() {
                 index
             );
             let hash = address::pubkey_hash20(&derived.public_key).expect("hash20");
-            assert_eq!(hex::encode(hash), text(key, "hash20"), "hash20 of key {}", index);
+            assert_eq!(
+                hex::encode(hash),
+                text(key, "hash20"),
+                "hash20 of key {}",
+                index
+            );
             if index == 0 {
                 // The wallet key itself carries the public key of key number 0.
-                assert_eq!(hex::encode(kp.public_key.as_slice()), text(key, "public_key"));
+                assert_eq!(
+                    hex::encode(kp.public_key.as_slice()),
+                    text(key, "public_key")
+                );
             }
         }
     }
@@ -196,9 +204,18 @@ fn network_parameters_match_the_vectors() {
     for entry in networks {
         let net = network(text(entry, "name"));
         assert_eq!(net.magic_hex(), text(entry, "magic"));
-        assert_eq!(u64::from(net.default_port()), entry["p2p_port"].as_u64().unwrap());
-        assert_eq!(u64::from(net.default_rpc_port()), entry["rpc_port"].as_u64().unwrap());
-        assert_eq!(hex::encode([legacy_prefix_byte_for(net)]), text(entry, "legacy_prefix"));
+        assert_eq!(
+            u64::from(net.default_port()),
+            entry["p2p_port"].as_u64().unwrap()
+        );
+        assert_eq!(
+            u64::from(net.default_rpc_port()),
+            entry["rpc_port"].as_u64().unwrap()
+        );
+        assert_eq!(
+            hex::encode([legacy_prefix_byte_for(net)]),
+            text(entry, "legacy_prefix")
+        );
         assert_eq!(bech32_hrp_for(net), text(entry, "bech32_hrp"));
     }
 }
@@ -232,10 +249,18 @@ fn signed_transactions_match_the_vectors() {
             .expect("next hash")
             .to_vec();
         assert_eq!(hex::encode(tx.public_key.as_slice()), text(v, "public_key"));
-        assert_eq!(hex::encode(tx.next_auth_hash.as_slice()), text(v, "next_auth_hash"));
+        assert_eq!(
+            hex::encode(tx.next_auth_hash.as_slice()),
+            text(v, "next_auth_hash")
+        );
 
         let digest = tx.signing_hash_for(net);
-        assert_eq!(digest, text(v, "signing_hash"), "signing hash of {}", text(v, "txid"));
+        assert_eq!(
+            digest,
+            text(v, "signing_hash"),
+            "signing hash of {}",
+            text(v, "txid")
+        );
 
         let message = hex::decode(&digest).expect("digest is hex");
         tx.signature = sign::sign(&current.secret_key, &message).expect("sign");
@@ -264,6 +289,11 @@ fn format_probe_and_coinbase_match_the_vectors() {
     }
     for v in list(&file["coinbase"], "vectors") {
         let tx = Transaction::coinbase(text(v, "note").to_string());
-        assert_eq!(tx.txid, text(v, "txid"), "coinbase note '{}'", text(v, "note"));
+        assert_eq!(
+            tx.txid,
+            text(v, "txid"),
+            "coinbase note '{}'",
+            text(v, "note")
+        );
     }
 }

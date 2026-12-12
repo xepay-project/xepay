@@ -31,7 +31,10 @@ fn block_with_bodies() -> Block {
     uncle.uncles.clear();
     b.uncles = vec![uncle];
     b.uncles_hash = Block::compute_uncles_hash(&b.uncles);
-    assert!(!b.transactions.is_empty(), "the genesis block has a coinbase");
+    assert!(
+        !b.transactions.is_empty(),
+        "the genesis block has a coinbase"
+    );
     b
 }
 
@@ -86,7 +89,10 @@ fn the_hash_index_finds_every_block_and_nothing_else() {
             assert!(chain.has_block_hash(&tip));
             assert_eq!(chain.block_by_hash(&tip).unwrap().index, i);
         }
-        assert_eq!(chain.block_by_hash(&format!("{:064x}", 7)).unwrap().index, 7);
+        assert_eq!(
+            chain.block_by_hash(&format!("{:064x}", 7)).unwrap().index,
+            7
+        );
         assert!(!chain.has_block_hash(&format!("{:064x}", 21)));
     });
 }
@@ -124,6 +130,12 @@ fn the_hash_index_follows_a_reorganization() {
         assert!(!chain.has_block_hash(&format!("{:064x}", 10)));
         assert!(chain.has_block_hash(&format!("{:064x}", 1_010)));
         assert!(chain.has_block_hash(&format!("{:064x}", 7)));
-        assert_eq!(chain.block_by_hash(&format!("{:064x}", 1_008)).unwrap().index, 8);
+        assert_eq!(
+            chain
+                .block_by_hash(&format!("{:064x}", 1_008))
+                .unwrap()
+                .index,
+            8
+        );
     });
 }
