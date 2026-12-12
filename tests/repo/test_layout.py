@@ -108,6 +108,29 @@ class LayoutTests(unittest.TestCase):
         for p in paths:
             self.assertTrue((ROOT / p).is_file(), p)
 
+    def test_every_path_in_a_manifest_exists(self):
+        # `cargo fmt --all` fails on a bin/lib/test whose `path` points nowhere.
+        manifests = [ROOT / "Cargo.toml"] + sorted(
+            m for m in ROOT.glob("*/Cargo.toml") if m.parent.name != "target")
+        seen = 0
+        for manifest in manifests:
+            text = manifest.read_text(encoding="utf-8")
+            for p in re.findall(r'^\s*path\s*=\s*"([^"]+)"', text, re.M):
+                if p.startswith(".") or "/" not in p and not p.endswith(".rs"):
+                    continue
+                if not p.endswith(".rs"):
+                    continue
+                seen += 1
+                self.assertTrue((manifest.parent / p).is_file(),
+                                "%s: path %s does not exist" % (manifest.relative_to(ROOT), p))
+        self.assertGreater(seen, 5)
+
+    def test_the_crypto_tool_is_in_the_crypto_cmd_folder(self):
+        manifest = (ROOT / "crypto" / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn('path = "cmd/xephash.rs"', manifest)
+        self.assertTrue((ROOT / "crypto" / "cmd" / "xephash.rs").is_file())
+        self.assertFalse((ROOT / "crypto" / "src" / "bin").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
