@@ -1373,10 +1373,22 @@ pub fn validate_block(
     prev: &Block,
     block: &Block,
 ) -> Result<(), ValidationError> {
+    // Order matters for resources, not for consensus: a block is valid only
+    // when EVERY rule passes, so the order only decides which error a block
+    // with several defects reports and how much work a forged block costs.
+    // Constant-time checks come first, then the checks that walk the
+    // transactions (merkle, roots), and the proof of work (Xephash
+    // verification) comes last of the stateless rules, before the expensive
+    // per-transaction signature checks.
     rule_block_version(block)?;
     rule_block_index_sequential(prev, block)?;
     rule_block_hash_consistent(block)?;
     rule_block_previous_hash(prev, block)?;
+    rule_block_tx_count(block)?; // bounds every loop below
+    rule_block_timestamp_monotonic(prev, block)?;
+    rule_block_checkpoint(block)?;
+    rule_block_nbits(chain, block)?;
+    rule_block_chainwork(prev, block)?;
     rule_block_state_root_format(block)?;
     rule_block_merkle_root(block)?;
     rule_block_roots(block)?;
@@ -1388,11 +1400,6 @@ pub fn validate_block(
     rule_block_coinbase_consistent(block)?;
     rule_mined_for_valid(block, chain)?;
     rule_block_pow(block)?;
-    rule_block_tx_count(block)?;
-    rule_block_timestamp_monotonic(prev, block)?;
-    rule_block_checkpoint(block)?;
-    rule_block_nbits(chain, block)?;
-    rule_block_chainwork(prev, block)?;
     validate_block_transactions(chain, &block.transactions, block.index)?;
 
     // Verify total supply does not exceed MAX_MONEY after this block

@@ -879,6 +879,11 @@ fn validate_block_structural(
     validation::rule_block_index_sequential(parent, block)?;
     validation::rule_block_hash_consistent(block)?;
     validation::rule_block_previous_hash(parent, block)?;
+    // Constant-time checks first: they bound and filter the work done below.
+    validation::rule_block_tx_count(block)?;
+    validation::rule_block_timestamp_monotonic(parent, block)?;
+    validation::rule_block_checkpoint(block)?;
+    validation::rule_block_chainwork(parent, block)?;
     validation::rule_block_state_root_format(block)?; // state root must be well formed (was skipped for side branches)
     validation::rule_block_merkle_root(block)?;
     validation::rule_block_subsidy(block)?;
@@ -890,14 +895,10 @@ fn validate_block_structural(
     validation::rule_block_reward(block)?;
     validation::rule_block_coinbase_consistent(block)?;
     validation::rule_mined_for_valid(block, chain)?;
-    validation::rule_block_tx_count(block)?;
-    // The timestamp (including the future limit) is checked before any
-    // difficulty arithmetic, and the proof of work is checked LAST: it is the
-    // only expensive step, so a block with a wrong `nbits` or an invalid
-    // timestamp is refused without hashing it.
-    validation::rule_block_timestamp_monotonic(parent, block)?;
-    validation::rule_block_checkpoint(block)?;
-    validation::rule_block_chainwork(parent, block)?;
+    // The timestamp, the checkpoint, the chainwork and the transaction count
+    // were checked above, before any loop over the transactions. The proof of
+    // work is checked LAST: it is the only expensive step, so a block with a
+    // wrong `nbits` is refused without hashing it.
 
     // The nbits of a side-branch block must be the nbits its branch calls for:
     // the parent's, or - right after a retarget boundary or the Xephash restart -

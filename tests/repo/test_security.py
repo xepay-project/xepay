@@ -246,6 +246,30 @@ class SourceGuardTests(unittest.TestCase):
         self.assertIn("hash_index:", read("chain/blockchain.rs"))
         self.assertIn("hash_index:", read("storage/mod.rs"))
 
+    def test_cheap_block_checks_run_before_merkle_and_proof_of_work(self):
+        src = read("chain/validation.rs")
+        body = src[src.index("pub fn validate_block(\n"):]
+        body = body[:body.index("validate_block_transactions(")]
+        order = re.findall(r"^\s*(rule_\w+)\(", body, re.M)
+        cheap = ["rule_block_tx_count", "rule_block_timestamp_monotonic", "rule_block_checkpoint",
+                 "rule_block_nbits", "rule_block_chainwork"]
+        walking = ["rule_block_merkle_root", "rule_block_roots"]
+        for c in cheap:
+            for w in walking + ["rule_block_pow"]:
+                self.assertLess(order.index(c), order.index(w), c + " must run before " + w)
+        # the proof of work is the last stateless rule, before the signature checks
+        self.assertEqual(order[-1], "rule_block_pow")
+        # every rule still runs: nothing was dropped by the reordering
+        self.assertEqual(len(order), len(set(order)))
+        self.assertEqual(len(order), 20)
+        side = read("p2p/sync.rs")
+        side = side[side.index("fn validate_block_structural("):]
+        side = side[:side.index("fn branch_nbits_after")]
+        self.assertLess(side.index("rule_block_tx_count"), side.index("rule_block_merkle_root"))
+        self.assertLess(side.index("rule_block_timestamp_monotonic"), side.index("rule_block_merkle_root"))
+        self.assertLess(side.index("rule_block_nbits") if "rule_block_nbits" in side else side.index("E902"),
+                        side.index("rule_block_pow"))
+
     def test_dependency_pairs_that_must_match(self):
         crypto = read("crypto/Cargo.toml")
         pbkdf2 = re.search(r'^pbkdf2 = \{ version = "([^"]+)"', crypto, re.M).group(1)

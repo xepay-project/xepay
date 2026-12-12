@@ -47,6 +47,64 @@ fn block_with_wrong_previous_hash_is_rejected() {
     });
 }
 
+/// A block with a wrong `nbits` AND a merkle root that matches nothing is
+/// refused for the `nbits`: the constant-time checks run before the checks
+/// that walk the transactions and before the proof of work, so a forged block
+/// is turned away cheaply.
+#[test]
+#[serial]
+fn constant_time_checks_run_before_merkle_and_proof_of_work() {
+    with_temp_datadir(|| {
+        let mut chain = Blockchain::new();
+        let prev = chain.chain.last().unwrap().clone();
+        let next_index = prev.index + 1;
+        let mut b = Block::new_for(
+            next_index,
+            prev.hash.clone(),
+            Blockchain::calculate_reward(next_index),
+            0,
+            chain.nbits,
+            Vec::new(),
+            dummy_address(),
+            prev.chainwork,
+        )
+        .expect("failed to create block in test");
+        b.merkle_root = "ab".repeat(32); // defect 1: not the merkle root of the transactions
+        b.nbits = chain.nbits ^ 1; // defect 2: not the nbits the chain calls for
+        b.hash = b.calculate_hash();
+        let err = validation::validate_block(&mut chain, &prev, &b).unwrap_err();
+        assert_eq!(err.code, "E033", "the nbits are checked before the merkle root");
+    });
+}
+
+/// Same idea for the chainwork: a wrong cumulative work is refused before the
+/// merkle root is computed.
+#[test]
+#[serial]
+fn a_wrong_chainwork_is_refused_before_the_merkle_root() {
+    with_temp_datadir(|| {
+        let mut chain = Blockchain::new();
+        let prev = chain.chain.last().unwrap().clone();
+        let next_index = prev.index + 1;
+        let mut b = Block::new_for(
+            next_index,
+            prev.hash.clone(),
+            Blockchain::calculate_reward(next_index),
+            0,
+            chain.nbits,
+            Vec::new(),
+            dummy_address(),
+            prev.chainwork,
+        )
+        .expect("failed to create block in test");
+        b.merkle_root = "cd".repeat(32);
+        b.chainwork = b.chainwork.wrapping_add(1);
+        b.hash = b.calculate_hash();
+        let err = validation::validate_block(&mut chain, &prev, &b).unwrap_err();
+        assert_eq!(err.code, "E051");
+    });
+}
+
 #[test]
 #[serial]
 fn block_with_wrong_index_is_rejected() {
