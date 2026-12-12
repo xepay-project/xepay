@@ -10,18 +10,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT
-MOD_RE = re.compile(r"^\s*(?:pub(?:\([a-z]+\))?\s+)?mod\s+([a-z_0-9]+)\s*;", re.M)
+MOD_RE = re.compile(
+    r'^\s*(?:#\[path\s*=\s*"([^"]+)"\]\s*)?(?:pub(?:\([a-z]+\))?\s+)?mod\s+([a-z_0-9]+)\s*;', re.M)
 GROUPS = {"chain", "consensus", "keys", "node", "p2p", "rpc", "storage", "wallet"}
 
 
 def declared_files(file: Path, seen: set) -> None:
-    """Follow `mod x;` declarations from `file` and record every file reached."""
+    """Follow `mod x;` declarations (with or without #[path]) and record every file reached."""
     seen.add(file)
     text = file.read_text(encoding="utf-8")
     is_root = file.name in ("mod.rs", "lib.rs")
     base = file.parent if is_root else file.parent / file.stem
-    for name in MOD_RE.findall(text):
-        for candidate in (base / (name + ".rs"), base / name / "mod.rs"):
+    for path_attr, name in MOD_RE.findall(text):
+        if path_attr:
+            # a #[path] is relative to the folder of the file that declares it
+            candidates = (file.parent / path_attr,)
+        else:
+            candidates = (base / (name + ".rs"), base / name / "mod.rs")
+        for candidate in candidates:
             if candidate.exists():
                 declared_files(candidate, seen)
                 break
@@ -44,8 +50,13 @@ class LayoutTests(unittest.TestCase):
     def test_the_domain_folders_exist_and_are_all_declared_in_lib_rs(self):
         lib = (ROOT / "lib.rs").read_text(encoding="utf-8")
         for g in GROUPS:
-            self.assertTrue((ROOT / g / "mod.rs").is_file(), g)
             self.assertRegex(lib, r"(?m)^pub mod %s;" % g)
+            main = ROOT / g / ("%s.rs" % g if g == "wallet" else "mod.rs")
+            self.assertTrue(main.is_file(), g)
+        # the wallet folder names its main file wallet.rs and has several files
+        self.assertIn('#[path = "wallet/wallet.rs"]', lib)
+        self.assertGreaterEqual(len(list((ROOT / "wallet").glob("*.rs"))), 4)
+        self.assertFalse((ROOT / "wallet" / "mod.rs").exists())
 
     def test_the_flat_module_paths_are_still_exported(self):
         lib = (SRC / "lib.rs").read_text(encoding="utf-8")

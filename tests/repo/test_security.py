@@ -19,14 +19,14 @@ POLICY_SCOPE_FILES = {"README.md", "SECURITY.md", "AGENTS.md", "CONTRIBUTING.md"
 
 class WalletRegressionTests(unittest.TestCase):
     def test_passphrase_field_is_never_serialized(self):
-        source = read("wallet/mod.rs")
+        source = read("wallet/wallet.rs")
         match = re.search(r"((?:\s*#\[[^\]]*\]\s*|\s*///[^\n]*\n)*)\s*pub cached_password: Option<String>", source)
         self.assertIsNotNone(match, "cached_password field not found")
         self.assertIn("#[serde(skip)]", match.group(0),
                       "cached_password must be #[serde(skip)]: it used to be written to wallet.dat")
 
     def test_wallet_uses_the_strict_key_derivation(self):
-        source = read("wallet/mod.rs")
+        source = read("wallet/encrypt.rs")
         self.assertNotIn("encryption::derive_key(", source)
         self.assertIn("encryption::try_derive_key(", source)
 

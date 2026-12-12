@@ -14,7 +14,7 @@
 //! - `p2p/`       peer-to-peer network
 //! - `rpc/`       JSON-RPC server and its login
 //! - `storage/`   block files, state database, trie, undo data, reorganization journal
-//! - `wallet/`    wallet file and key management
+//! - `wallet/`    the wallet: keys, addresses, wallet file, encryption
 //! - `cmd/`       the executables (`xepay`, `xepayd`, `xepay-miner`, `xepay-genesis`)
 //! - `tests/`     `integration/` (Rust tests, one binary) and `repo/` (Python checks)
 //! - `crypto/`    the crate `xepay-crypto` (SHA3, Xephash, AES-GCM, PBKDF2), `core/` the crate `xepay-core`
@@ -29,6 +29,8 @@ pub mod node;
 pub mod p2p;
 pub mod rpc;
 pub mod storage;
+// The wallet folder names its main file `wallet.rs` (not `mod.rs`).
+#[path = "wallet/wallet.rs"]
 pub mod wallet;
 
 // Flat paths, as before the files were sorted into folders.

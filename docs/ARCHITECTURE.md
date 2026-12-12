@@ -15,7 +15,7 @@ node/         config (config file), datadir, utils
 p2p/          peer-to-peer network (framing, messages, handshake, sync, peers)
 rpc/          JSON-RPC server (mod.rs) and its login (auth.rs)
 storage/      block files, state database, trie, undo data, reorganization journal
-wallet/       wallet file and key management
+wallet/       wallet.rs (Wallet), entry.rs (one key), accounts.rs (new address), file.rs (wallet.dat), encrypt.rs
 cmd/          xepay (CLI), xepayd (node), xepay-miner, xepay-genesis
 lib.rs        module list; re-exports the flat paths (xepay::block, xepay::rpc_auth, ...)
 tests/        integration/ (Rust tests, one binary) and repo/ (Python checks of the repository)
