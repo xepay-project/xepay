@@ -60,7 +60,11 @@ impl Engine {
             .db
             .begin_write()
             .map_err(|e| format!("write failed: {}", e))?;
-        let durability = if sync { Durability::Immediate } else { Durability::None };
+        let durability = if sync {
+            Durability::Immediate
+        } else {
+            Durability::None
+        };
         txn.set_durability(durability)
             .map_err(|e| format!("write failed: {}", e))?;
         {

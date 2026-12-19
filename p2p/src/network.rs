@@ -15,6 +15,8 @@ use tokio::sync::{mpsc, RwLock};
 
 use crate::block::Block;
 use crate::blockchain::Blockchain;
+use crate::node::log;
+use crate::node::metrics::{metrics, Metrics};
 use crate::p2p::addnode::{self, AddedNodeList};
 use crate::p2p::addr_book::AddrBook;
 use crate::p2p::anchors::{self, Anchor, MAX_BLOCK_RELAY_ONLY_ANCHORS};
@@ -30,10 +32,8 @@ use crate::p2p::peer_manager::{PeerEvent, PeerManager};
 use crate::p2p::sync::{
     BlockOutcome, SyncState, MAX_BLOCKS_IN_TRANSIT_PER_PEER, MAX_HEADERS_RESULTS,
 };
-use crate::node::log;
 use crate::p2p::upgrade::{self, EncState};
 use crate::txpool::Placement;
-use crate::node::metrics::{metrics, Metrics};
 use crate::utils::{format_datetime, now_millis};
 use crate::validation;
 
@@ -2118,7 +2118,10 @@ impl Network {
                     self.inv.add_block(&hash);
                     self.sync_state.connected_block(&hash);
                     self.broadcast_block_announcement(&hash);
-                    println!("[p2p] block {} accepted after waiting for the clock", height);
+                    println!(
+                        "[p2p] block {} accepted after waiting for the clock",
+                        height
+                    );
                     self.request_blocks_from_peers().await;
                 }
                 Ok(BlockOutcome::SideChain) => {

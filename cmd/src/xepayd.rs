@@ -497,7 +497,10 @@ async fn check_after_unclean_shutdown(chain: &Arc<RwLock<xepay::blockchain::Bloc
         PreviousRun::Clean | PreviousRun::Unknown => return,
         PreviousRun::Unclean(pid) => pid,
     };
-    let note = format!("the previous run (pid {}) did not end cleanly; checking the last blocks", pid);
+    let note = format!(
+        "the previous run (pid {}) did not end cleanly; checking the last blocks",
+        pid
+    );
     eprintln!("[node] warning: {}", note);
     xepay::datadir::append_debug_log(&format!("RECOVERY {}", note));
     let guard = chain.read().await;
