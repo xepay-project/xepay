@@ -44,8 +44,34 @@ const MAX_WRITE_BUFFER: usize = 16 * 1024 * 1024;
 /// How long a node without any peer waits before it asks the DNS seeds again.
 const SEED_REQUERY_INTERVAL: Duration = Duration::from_secs(120);
 const MAX_TX_PER_SECOND: u32 = 50;
+/// Most transactions from ALL peers together that are checked per second. Each one takes the chain
+/// write lock and scans the mempool (up to 20,000 entries) several times before its signature is
+/// even looked at; the limit of 50 per connection allows 115 inbound peers 5,750 a second, which
+/// would keep the single network loop and the lock busy. The chain can mine about 67 transactions a
+/// second (1,000 per block, 15 s), so an honest node sees far fewer. A transaction over the budget
+/// is dropped without a punishment; its sender announces it again.
+const MAX_PEER_TX_PER_SECOND_TOTAL: u32 = 150;
 const MAX_INV_PER_SECOND: u32 = 100;
 const MAX_HEADERS_PER_SECOND: u32 = 20;
+/// Most blocks one peer may have sent to it per second in answer to `getdata`. One message may ask
+/// for 1,000 blocks and 100 messages per second are allowed, so without this a peer that reads fast
+/// could make the single network loop copy and encode 100,000 blocks a second. A node that is
+/// catching up asks for a window of about a thousand blocks at a time and stays far below this.
+const MAX_BLOCKS_SERVED_PER_SECOND: u32 = 4_000;
+/// Most headers one peer may have sent to it per second in answer to `getheaders`. A full answer is
+/// 2,000 headers of several KB each, copied and encoded in the single network loop; 20 requests per
+/// second would be tens of MB per second of that work for one peer. Three full answers per second is far
+/// more than a node that catches up asks for.
+const MAX_HEADERS_SERVED_PER_SECOND: u32 = 6_000;
+/// Most addresses taken from the `addr` messages of one connection, for its whole life. The address
+/// book holds 1,024 entries; without a limit one peer could fill it with its own addresses in one
+/// message (the rest of the connection's addresses are ignored, not punished).
+const MAX_ADDRS_PER_CONNECTION: u32 = 1_000;
+/// Longest wait for an outbound TCP connection to be established. The connection attempt runs in
+/// the single network loop: without a limit an address that never answers (a filtered port, or
+/// an address an attacker put into the address book with an `addr` message) stops the whole loop,
+/// blocks and peers included, for the time the operating system waits (about two minutes on Linux).
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// Most items accepted in one `inv`, `getdata` or `notfound` message. An
 /// honest node announces one item per `inv` and asks for at most
 /// `MAX_BLOCKS_IN_TRANSIT_PER_PEER` blocks plus a few transactions. The wire
@@ -200,6 +226,14 @@ struct Connection {
     tx_count: u32,
     inv_count: u32,
     headers_count: u32,
+    /// Blocks sent in answer to `getdata` in the current second (see `MAX_BLOCKS_SERVED_PER_SECOND`).
+    blocks_served: u32,
+    blocks_served_since: Instant,
+    /// Headers sent in answer to `getheaders` in the current second (see `MAX_HEADERS_SERVED_PER_SECOND`).
+    headers_served: u32,
+    headers_served_since: Instant,
+    /// Addresses taken from `addr` messages of this connection (see `MAX_ADDRS_PER_CONNECTION`).
+    addrs_accepted: u32,
     /// `getaddr` is answered once per connection (see the handler).
     addr_sent: bool,
     last_reset: Instant,
@@ -319,6 +353,10 @@ pub struct Network {
     added_nodes: AddedNodeList,
     /// When the added nodes are checked next.
     next_added_at: Instant,
+    /// Start of the current one-second window of `MAX_PEER_TX_PER_SECOND_TOTAL` and the number of
+    /// peer transactions checked in it.
+    tx_window_start: Instant,
+    tx_window_count: u32,
 }
 
 impl Network {
@@ -386,6 +424,8 @@ impl Network {
             headers_full_at: None,
             added_nodes: addnode::new_list(),
             next_added_at: Instant::now() + Duration::from_secs(1),
+            tx_window_start: Instant::now(),
+            tx_window_count: 0,
         }
     }
 
@@ -1116,7 +1156,15 @@ impl Network {
         }
 
         self.addr_book.mark_tried(&addr);
-        match TcpStream::connect(addr).await {
+        let connected = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr)).await
+        {
+            Ok(result) => result,
+            Err(_) => Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "connection attempt timed out",
+            )),
+        };
+        match connected {
             Ok(stream) => {
                 let _ = stream.set_nodelay(true);
                 let id = match self.peer_manager.add_peer(addr, conn_type, mapped_as) {
@@ -1136,6 +1184,11 @@ impl Network {
                         tx_count: 0,
                         inv_count: 0,
                         headers_count: 0,
+                        blocks_served: 0,
+                        blocks_served_since: Instant::now(),
+                        headers_served: 0,
+                        headers_served_since: Instant::now(),
+                        addrs_accepted: 0,
                         addr_sent: false,
                         last_reset: Instant::now(),
                         last_write_progress: Instant::now(),
@@ -1195,6 +1248,11 @@ impl Network {
                 tx_count: 0,
                 inv_count: 0,
                 headers_count: 0,
+                blocks_served: 0,
+                blocks_served_since: Instant::now(),
+                headers_served: 0,
+                headers_served_since: Instant::now(),
+                addrs_accepted: 0,
                 addr_sent: false,
                 last_reset: Instant::now(),
                 last_write_progress: Instant::now(),
@@ -1657,6 +1715,12 @@ impl Network {
             Message::Addr(addrs) => {
                 let mut count = 0;
                 for na in addrs {
+                    match self.connections.get_mut(&id) {
+                        Some(c) if c.addrs_accepted < MAX_ADDRS_PER_CONNECTION => {
+                            c.addrs_accepted += 1;
+                        }
+                        _ => break,
+                    }
                     let sa = na.to_socket();
                     if sa.port() != crate::blockchain::network::default_port() {
                         continue;
@@ -1795,6 +1859,23 @@ impl Network {
                     if !asked.insert(inv.hash.clone()) {
                         continue; // the same item twice in one request
                     }
+                    if inv.inv_type == InvType::Block {
+                        let over = match self.connections.get_mut(&id) {
+                            Some(c) => {
+                                if c.blocks_served_since.elapsed().as_secs() >= 1 {
+                                    c.blocks_served = 0;
+                                    c.blocks_served_since = Instant::now();
+                                }
+                                c.blocks_served >= MAX_BLOCKS_SERVED_PER_SECOND
+                            }
+                            None => return,
+                        };
+                        if over {
+                            drop(chain);
+                            self.punish(id, 20, "getdata block rate limit exceeded").await;
+                            return;
+                        }
+                    }
                     let reply = match inv.inv_type {
                         InvType::Block => chain
                             .block_by_hash(&inv.hash)
@@ -1807,6 +1888,9 @@ impl Network {
                         Some(msg) => {
                             if !self.queue_message(id, &msg) {
                                 return; // write buffer full, stop answering
+                            }
+                            if let (Message::Block(_), Some(c)) = (&msg, self.connections.get_mut(&id)) {
+                                c.blocks_served = c.blocks_served.saturating_add(1);
                             }
                         }
                         None => not_found.push(inv),
@@ -1853,9 +1937,27 @@ impl Network {
                     }
                 }
 
+                let over = match self.connections.get_mut(&id) {
+                    Some(c) => {
+                        if c.headers_served_since.elapsed().as_secs() >= 1 {
+                            c.headers_served = 0;
+                            c.headers_served_since = Instant::now();
+                        }
+                        c.headers_served >= MAX_HEADERS_SERVED_PER_SECOND
+                    }
+                    None => return,
+                };
+                if over {
+                    self.punish(id, 20, "getheaders budget exceeded").await;
+                    return;
+                }
+
                 let chain = self.chain.read().await;
                 let headers = build_headers_response(&chain, &loc);
                 drop(chain);
+                if let Some(c) = self.connections.get_mut(&id) {
+                    c.headers_served = c.headers_served.saturating_add(headers.len() as u32);
+                }
                 self.queue_message(id, &Message::Headers(headers));
             }
             Message::Headers(headers) => {
@@ -1896,6 +1998,16 @@ impl Network {
                     self.punish(id, 50, "special transaction from peer").await;
                     return;
                 }
+
+                // One budget for all peers together (see `MAX_PEER_TX_PER_SECOND_TOTAL`).
+                if self.tx_window_start.elapsed().as_secs() >= RATE_LIMIT_WINDOW_SECS {
+                    self.tx_window_start = Instant::now();
+                    self.tx_window_count = 0;
+                }
+                if self.tx_window_count >= MAX_PEER_TX_PER_SECOND_TOTAL {
+                    return;
+                }
+                self.tx_window_count += 1;
 
                 let mut chain = self.chain.write().await;
                 // A transaction with a later nonce waits in the queue (see `chain/src/txpool.rs`)
@@ -1989,24 +2101,38 @@ impl Network {
         // chain or header chain). If it does not, the peer is probably
         // announcing a tip we are missing (the headers-announcement protocol): ask it for the
         // headers from our locator instead of silently dropping it.
-        let parent: Option<Block> = {
+        let (parent, far_from_tip): (Option<Block>, bool) = {
             let first = &headers[0];
             let chain = self.chain.read().await;
             // The parent sits at the height just below the header (O(1), not
             // a scan of the chain).
-            first
+            let active = first
                 .index
                 .checked_sub(1)
                 .and_then(|h| chain.chain.get(h as usize))
                 .filter(|b| b.hash == first.previous_hash)
-                .cloned()
-                .or_else(|| {
+                .cloned();
+            match active {
+                // A header on a block of our own chain, far below the tip: checking its work
+                // needs the Xephash cache of the epoch of that height, which the node keeps for
+                // the current epoch only. Junk headers there would make it build a cache for each
+                // message. The same window as for blocks; not punished.
+                Some(p) => (
+                    Some(p),
+                    !crate::p2p::admission::index_in_window(first.index, chain.height()),
+                ),
+                None => (
                     self.header_tree
                         .get(&first.previous_hash)
                         .filter(|b| b.index.checked_add(1) == Some(first.index))
-                        .cloned()
-                })
+                        .cloned(),
+                    false,
+                ),
+            }
         };
+        if far_from_tip {
+            return;
+        }
         let mut prev = match parent {
             Some(p) => p,
             None => {
@@ -2643,8 +2769,8 @@ fn build_locator(chain: &Blockchain) -> BlockLocator {
 fn build_headers_response(chain: &Blockchain, loc: &BlockLocator) -> Vec<Block> {
     let mut start = 0u64;
     // SECURITY FIX: look at no more than 101 locator hashes (same limit as
-    // Bitcoin). Each lookup scans the whole chain, so 5000 locators from one
-    // peer used to burn a lot of CPU while the chain lock was held.
+    // Bitcoin). A message may carry 5,000 locator hashes; the lookups were once a
+    // scan of the whole chain each, and the limit keeps the time under the chain lock short.
     for h in loc.locator_hashes.iter().take(101) {
         if let Some(b) = chain.block_by_hash(h) {
             start = b.index.saturating_add(1);
